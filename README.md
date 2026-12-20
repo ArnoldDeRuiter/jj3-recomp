@@ -1,7 +1,64 @@
 # Jazz Jackrabbit 3 recompile pipeline
 
-Work in progress: turns your own copy of Jazz Jackrabbit 3 (the unreleased Unreal Engine 1 game, with the unofficial
-patch 1.3c) into C, the way [jj2-recomp](https://github.com/ArnoldDeRuiter/jj2-recomp) does for Jazz Jackrabbit 2.
-This repository holds only tools and runtime: no game data, no executables, no generated C.
+**Heavily work in progress.** Turns **your own copy** of Jazz Jackrabbit 3 (Epic's unreleased Unreal Engine 1 game,
+with the unofficial patch 1.3c) into C, and compiles that into a native Linux program. It is the original game code,
+not a remake: the engine's x86 code is lifted, and UnrealScript runs in it as it always did.
 
-Where it stands: [docs/census.md](docs/census.md).
+This repository holds only the tools and the runtime. There is no game data, no executable and no generated C in it.
+The same is done for [the first game](https://github.com/ArnoldDeRuiter/jj1-recomp) and for
+[Jazz Jackrabbit 2](https://github.com/ArnoldDeRuiter/jj2-recomp).
+
+1. `scripts/decompile.sh` checks your copy against known checksums and lifts the program and its eleven DLLs to C in
+   `gen-jj3/`.
+2. `scripts/recompile.sh` compiles that with `runtime/`, which plays the part of Windows on SDL2, through
+   [pcrecomp](https://github.com/sp00nznet/pcrecomp)'s Windows layer.
+3. The result reads maps, textures, sounds and music from your copy while you play. Logs, saves and settings go to
+   `~/.local/share/jazz-recompiled/jj3/`, never into your copy.
+
+## Where it stands
+
+| | |
+|---|---|
+| Starts, title screen, menus | yes, on Ubuntu |
+| Menu sounds | yes |
+| Music | no |
+| Starting a game | stops after the difficulty is chosen (being fixed) |
+| Graphics | Unreal's software renderer; not all of it is right yet |
+| Comparison with the original in Wine | not yet |
+| Other targets (Raspberry Pi, Windows, macOS, webOS, Switch, browser) | not yet |
+
+The findings that started it are in [docs/census.md](docs/census.md), and what the runtime does differently from the
+other games in [docs/decisions.md](docs/decisions.md).
+
+## What you need
+
+- **Your own copy** of Jazz Jackrabbit 3 with the unofficial patch 1.3c, as a folder with `Maps`, `Music`, `System`
+  and `Textures` in it. Other versions are refused: `versions/jj3.sha256` lists what is accepted.
+- **Ubuntu or Debian:** `sudo apt install make cmake gcc git python3 python3-venv libsdl2-dev`
+- Internet the first time: the pinned pcrecomp, and Capstone and pefile at the versions in `tools/requirements.txt`,
+  which go into `work/venv`.
+
+## Build and play
+
+    git clone git@github.com:ArnoldDeRuiter/jj3-recomp.git && cd jj3-recomp
+    make jj3 GAME=/path/to/your/jj3
+
+The first time lifts your copy (a few minutes; it is 39,000 functions), then builds and starts the game. Later runs
+start right away. A `local.mk` with `GAME = /path/to/your/jj3` saves typing it.
+
+| Command | Does |
+|---|---|
+| `make jj3` | lift once, build, play |
+| `make jj3 ARGS=--fullscreen` | the same, full screen |
+| `make decompile` | lift again |
+| `make build` | build only |
+| `make clean` / `make distclean` | remove the build / also the lifted code |
+
+Run `build-jj3/ubuntu/jj3 --help` for the rest: scripted runs, pictures and sound to files, a fixed clock.
+
+When the game stops on something the runtime does not handle yet, it says what on the terminal: that line is what to
+report.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Jazz Jackrabbit 3 belongs to its rights holders; bring your own copy.
