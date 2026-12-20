@@ -1,0 +1,13 @@
+# Game data, binaries and anything derived from them never enter the repository.
+/jazzpack/
+/games/
+/gen*/
+/work/
+/build*/
+/third_party/pcrecomp/
+*.exe
+*.EXE
+*.dll
+*.zip
+__pycache__/
+/local.mk
