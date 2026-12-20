@@ -1,0 +1,11 @@
+# macOS 11 and later: Apple's compiler and Homebrew's SDL2 on a Mac, or Zig elsewhere (Apple silicon only).
+set(JAZZ_TARGET macos)
+if(NOT CMAKE_HOST_APPLE)
+  set(CMAKE_SYSTEM_NAME Darwin)
+  set(CMAKE_SYSTEM_PROCESSOR arm64)
+  set(CMAKE_C_COMPILER /opt/zig-macos/cc)
+  set(CMAKE_AR /opt/zig-macos/ar CACHE FILEPATH "")
+  set(CMAKE_RANLIB /opt/zig-macos/ranlib CACHE FILEPATH "")
+  set(CMAKE_OSX_SYSROOT "" CACHE STRING "")
+  set(SDL2_DIR /opt/sdl2 CACHE PATH "")
+endif()

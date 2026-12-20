@@ -1,0 +1,12 @@
+# Windows 10 and later, 64-bit, through MinGW-w64. One jazz.exe with SDL2 inside.
+set(JAZZ_TARGET windows)
+set(JAZZ_SDL SDL2::SDL2-static)
+if(NOT CMAKE_HOST_WIN32)
+  set(CMAKE_SYSTEM_NAME Windows)
+  set(CMAKE_SYSTEM_PROCESSOR x86_64)
+  set(CMAKE_C_COMPILER x86_64-w64-mingw32-gcc)
+  set(CMAKE_RC_COMPILER x86_64-w64-mingw32-windres)
+  set(SDL2_DIR /opt/SDL2-2.30.0/x86_64-w64-mingw32/lib/cmake/SDL2 CACHE PATH "")
+endif()
+set(CMAKE_C_FLAGS_INIT "-D__USE_MINGW_ANSI_STDIO=1")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-static -mwindows")

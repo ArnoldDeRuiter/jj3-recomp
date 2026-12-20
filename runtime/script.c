@@ -1,0 +1,129 @@
+/* Keys, pictures and waits at set times, in the syntax docs/scripts.md describes; addresses here are whole 32-bit ones. */
+#include "machine.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { RELEASE, PRESS, SHOT, FILM, POKE, WAIT, END };
+enum { WAIT_LIMIT_US = 60000000 };
+typedef struct { uint64_t at; int kind, order, bytes; uint32_t value; uint8_t data[8]; } Event;
+static Event *g_events;
+static int g_count, g_next, g_shots;
+static uint64_t g_shift, g_film_until;
+
+static const struct { const char *name; int scan; uint8_t vk; } keys[] = {
+        { "enter", 0x1C, 0x0D }, { "space", 0x39, 0x20 }, { "esc", 0x01, 0x1B }, { "up", 0xE048, 0x26 }, { "down", 0xE050, 0x28 },
+        { "left", 0xE04B, 0x25 }, { "right", 0xE04D, 0x27 }, { "ctrl", 0x1D, 0x11 }, { "alt", 0x38, 0x12 }, { "tab", 0x0F, 0x09 },
+        { "shift", 0x2A, 0x10 }, { "y", 0x15, 'Y' }, { "n", 0x31, 'N' }, { "p", 0x19, 'P' }, { "f1", 0x3B, 0x70 }, { "f2", 0x3C, 0x71 },
+        { "f3", 0x3D, 0x72 }, { "f10", 0x44, 0x79 }, { "1", 2, '1' }, { "2", 3, '2' }, { "3", 4, '3' }, { "4", 5, '4' } };
+
+static void bad(const char *item) { fprintf(stderr, "script: bad item at %s\n", item); exit(2); }
+
+static Event *add(uint64_t ms, int kind, uint32_t value)
+{
+    g_events = realloc(g_events, (size_t)(g_count + 1) * sizeof *g_events);
+    if (!g_events) exit(1);
+    g_events[g_count] = (Event){ .at = ms * 1000u, .kind = kind, .value = value, .order = g_count };
+    return &g_events[g_count++];
+}
+
+static int by_time(const void *a, const void *b)
+{
+    const Event *x = a, *y = b;
+    return x->at != y->at ? (x->at < y->at ? -1 : 1) : x->order - y->order;
+}
+
+static uint32_t key_named(const char *name, size_t n)
+{
+    for (uint32_t i = 0; i < sizeof keys / sizeof *keys; i++) if (strlen(keys[i].name) == n && !memcmp(keys[i].name, name, n)) return i;
+    bad(name);
+    return 0;
+}
+
+/* "@FILE" reads the script from a file: lines starting with # are skipped. */
+static const char *script_text(const char *s)
+{
+    static char text[1 << 20];
+    size_t n = 0;
+    if (!s || *s != '@') return s;
+    FILE *f = fopen(s + 1, "r");
+    if (!f) { perror(s + 1); exit(1); }
+    while (n + 1 < sizeof text && fgets(text + n, (int)(sizeof text - n), f))
+        if (text[n] != '#') { n += strlen(text + n); while (n && (text[n - 1] == '\n' || text[n - 1] == '\r')) n--; }
+    text[n] = 0;
+    fclose(f);
+    return text;
+}
+
+void script_init(void)
+{
+    const char *s = script_text(g_config.script);
+    while (s && *s) {
+        char *name;
+        const uint64_t ms = strtoull(s, &name, 10);
+        if (name == s || *name++ != ':') bad(s);
+        const size_t n = strcspn(name, ",*");
+        uint64_t hold = 80;
+        s = name + n;
+        if (*s == '*') { char *end; hold = strtoull(s + 1, &end, 10); s = end; }
+        if (*s == ',') s++; else if (*s) bad(s);
+        if (n == 4 && !memcmp(name, "shot", 4)) add(ms, SHOT, 0);
+        else if (n == 4 && !memcmp(name, "film", 4)) add(ms, FILM, (uint32_t)hold);
+        else if (n == 3 && !memcmp(name, "end", 3)) add(ms, END, 0);
+        else if (n > 5 && (!memcmp(name, "poke=", 5) || !memcmp(name, "wait=", 5))) {
+            char *hex;
+            Event *e = add(ms, *name == 'p' ? POKE : WAIT, 0);
+            e->value = (uint32_t)strtoul(name + 5, &hex, 16);
+            for (unsigned byte; e->bytes < 8 && hex + 2 < name + n && sscanf(hex + 1, "%2x", &byte) == 1; hex += 2) e->data[e->bytes++] = (uint8_t)byte;
+            if (!e->bytes || hex + 1 != name + n) bad(name);
+        } else { const uint32_t k = key_named(name, n); add(ms, PRESS, k); add(ms + hold, RELEASE, k); }
+    }
+    if (g_count) qsort(g_events, (size_t)g_count, sizeof *g_events, by_time);
+}
+
+void script_run(void)
+{
+    for (; g_next < g_count && g_events[g_next].at + g_shift <= g_now; g_next++) {
+        const Event *e = &g_events[g_next];
+        if (e->kind <= PRESS) hle_input_key(e->kind == PRESS, keys[e->value].vk, (uint32_t)keys[e->value].scan & 0x7Fu);
+        else if (e->kind == SHOT) g_shots++;
+        else if (e->kind == FILM) g_film_until = g_now + e->value * 1000ull;
+        else if (e->kind == POKE) memcpy(hle_ptr(e->value), e->data, (size_t)e->bytes);
+        else if (e->kind == END) machine_exit(0);
+        else if (memcmp(hle_ptr(e->value), e->data, (size_t)e->bytes)) {
+            if (g_now - (e->at + g_shift) > WAIT_LIMIT_US) { fprintf(stderr, "script: waited a minute for %08X\n", e->value); machine_exit(3); }
+            return;
+        } else g_shift = g_now - e->at;
+    }
+}
+
+static uint32_t swap_red_blue(uint32_t c) { return (c & 0xFF00u) | (c >> 16 & 0xFFu) | (c & 0xFFu) << 16; }   /* a 32-bit DIB: blue, green, red */
+
+static void save_picture(const char *path)
+{
+    const uint8_t *px;
+    const uint32_t *palette = NULL;
+    int w, h, pitch, bits;
+    unsigned seq;
+    const int dd = hle_dd_frame(&px, &w, &h, &pitch, &bits, &palette, &seq) && bits == 8 && palette;
+    if (!dd && !(hle_gdi_window_frame(&px, &w, &h, &pitch, &bits, &seq) && bits == 32)) return;
+    FILE *f = fopen(path, "wb");
+    if (!f) { perror(path); exit(1); }
+    fprintf(f, "P6\n%d %d\n255\n", w, h);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            const uint32_t c = dd ? palette[px[y * pitch + x]] : swap_red_blue(((const uint32_t *)(px + y * pitch))[x]);
+            const uint8_t rgb[3] = { (uint8_t)c, (uint8_t)(c >> 8), (uint8_t)(c >> 16) };      /* as Windows keeps them: red, green, blue, flags */
+            fwrite(rgb, 1, 3, f);
+        }
+    if (fclose(f)) { perror(path); exit(1); }
+}
+
+void script_frame(void)
+{
+    char path[1100];
+    if (!g_config.shot_dir || (!g_shots && g_now >= g_film_until)) return;
+    if (g_shots) g_shots--;
+    snprintf(path, sizeof path, "%s/shot%09llu.ppm", g_config.shot_dir, (unsigned long long)g_now);
+    save_picture(path);
+}
