@@ -96,6 +96,10 @@ int main(int argc, char **argv)
     hle_set_drive('c', g_config.game_dir);
     hle_set_drive('z', g_config.game_dir);
     hle_set_overlay(g_config.game_dir, g_config.save_dir);
+    /* Unreal leaves Running.ini when a run did not end: next time it asks about safe mode in a dialog nobody can see. */
+    char running[1100];
+    snprintf(running, sizeof running, "%s/System/Running.ini", g_config.save_dir);
+    if (!unlink(running)) fprintf(stderr, "[note] the last run did not end cleanly; starting normally, not in safe mode\n");
     snprintf(registry, sizeof registry, "%s/registry.txt", g_config.save_dir);
     hle_reg_load(registry);                  /* the settings the game keeps in the registry, saved on every change */
     win32hle_register(module_shims);         /* the first answer to a name wins */
