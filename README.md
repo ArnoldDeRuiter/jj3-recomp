@@ -8,7 +8,7 @@ This repository holds only the tools and the runtime. There is no game data, no 
 The same is done for [the first game](https://github.com/ArnoldDeRuiter/jj1-recomp) and for
 [Jazz Jackrabbit 2](https://github.com/ArnoldDeRuiter/jj2-recomp).
 
-1. `scripts/decompile.sh` checks your copy against known checksums and lifts the program and its eleven DLLs to C in
+1. `scripts/decompile.sh` checks your copy against known checksums and lifts the program and its twelve DLLs to C in
    `gen-jj3/`.
 2. `scripts/recompile.sh` compiles that with `runtime/`, which plays the part of Windows on SDL2, through
    [pcrecomp](https://github.com/sp00nznet/pcrecomp)'s Windows layer.
@@ -22,7 +22,7 @@ The same is done for [the first game](https://github.com/ArnoldDeRuiter/jj1-reco
 | Starts, title screen, menus | yes, on Ubuntu |
 | Menu sounds | yes |
 | Music | no |
-| Starting a game | stops after the difficulty is chosen (being fixed) |
+| Starting a game | yes: the first level loads; playing it is untested |
 | Graphics | Unreal's software renderer; not all of it is right yet |
 | Comparison with the original in Wine | not yet |
 | Other targets (Raspberry Pi, Windows, macOS, webOS, Switch, browser) | not yet |
@@ -43,7 +43,7 @@ other games in [docs/decisions.md](docs/decisions.md).
     git clone git@github.com:ArnoldDeRuiter/jj3-recomp.git && cd jj3-recomp
     make jj3 GAME=/path/to/your/jj3
 
-The first time lifts your copy (a few minutes; it is 39,000 functions), then builds and starts the game. Later runs
+The first time lifts your copy (several minutes; it is 52,000 functions), then builds and starts the game. Later runs
 start right away. A `local.mk` with `GAME = /path/to/your/jj3` saves typing it.
 
 | Command | Does |

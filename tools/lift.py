@@ -25,6 +25,7 @@ MODULES = [
     ('Fire.dll', 0x11200000),
     ('IpDrv.dll', 0x10700000),
     ('UWeb.dll', 0x11300000),
+    ('Editor.dll', 0x11400000),         # rebased: overlaps Core and Engine; loaded for the native classes some maps name
 ]
 SPLIT = 300
 
@@ -37,9 +38,11 @@ def fnv(data):
 
 
 def eh_starts(data, info, Cs, arch, mode, eh_frame):
-    """Every address whose prologue installs an MSVC exception frame: a function of its own, even right after a call
-    that never returns, which the function finder runs on into (and the frame then gets no landing pad)."""
+    """Every address whose prologue installs an MSVC exception frame, and the catch blocks it names: functions of their
+    own, even right after a call that never returns, which the function finder runs on into (and the frame then gets
+    no landing pad)."""
     import pefile
+    import eh32
     pe = pefile.PE(data=data, fast_load=True)
     image = pe.get_memory_mapped_image()
     base = info.image_base
@@ -50,7 +53,7 @@ def eh_starts(data, info, Cs, arch, mode, eh_frame):
 
     md = Cs(arch, mode)
     md.detail = True
-    found = set()
+    found, funclets = set(), set()
     lo, hi = info.code_start - base, info.code_end - base
     for pattern, back in ((b'\x6a\xff\x68', (0, 3)), (b'\xb8', (0,))):
         i = image.find(pattern, lo, hi)
@@ -62,10 +65,14 @@ def eh_starts(data, info, Cs, arch, mode, eh_frame):
                     continue
                 va = base + i - k
                 r = eh_frame(md, read, list(md.disasm(read(va, 64) or b'', va))[:12])
-                if r and r[0]:
+                if r is not None:
                     found.add(va)
+                    handler = int.from_bytes(image[i + 3:i + 7] if pattern != b'\xb8' else image[i + 1:i + 5], 'little')
+                    fi = eh32.funcinfo(read, handler)
+                    if fi is not None:
+                        funclets.update(eh32.catch_funclets(read, fi))   # called by MSVCRT, even when they never come back
             i = image.find(pattern, i + 1, hi)
-    return sorted(found)
+    return sorted(found), sorted(funclets)
 
 
 ASM_IN_DATA = {'Fire.dll'}      # hand-written loops kept in .data, which patch their own operands before they run
@@ -200,8 +207,8 @@ def main():
         seeds = [entry] + [base + s.address for s in getattr(pe, 'DIRECTORY_ENTRY_EXPORT', None).symbols
                            if s.address and info.code_start <= base + s.address < info.code_end] \
             if hasattr(pe, 'DIRECTORY_ENTRY_EXPORT') else [entry]
-        framed = eh_starts(data, info, Cs, CS_ARCH_X86, CS_MODE_32, eh_frame)
-        seeds += framed + [t for t, _ in templates]
+        framed, funclets = eh_starts(data, info, Cs, CS_ARCH_X86, CS_MODE_32, eh_frame)
+        seeds += framed + funclets + [t for t, _ in templates]
         json.dump([(t, n, sorted(x for x in tsites if t <= x < t + n)) for t, n in templates],
                   open(os.path.join(rebased, stem + '.templates.json'), 'w'))
         copies += [(t, n, sorted(x for x in tsites if t <= x < t + n)) for t, n in templates]

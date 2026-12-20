@@ -1,8 +1,8 @@
 # Decisions
 
-## 1. Twelve modules, each lifted at a fixed base
+## 1. Thirteen modules, each lifted at a fixed base
 
-Jazz3d.exe and the eleven DLLs it loads are lifted one by one (`tools/lift.py`) and share one dispatch table. Each module is lifted at the base it is mapped at; Fire.dll and UWeb.dll are rebased because their linked bases overlap Engine.dll and IpDrv.dll. MSVCRT.dll ships with the game and is lifted like the rest, so its own C++ exception code runs as the game expects. The runtime maps the original files, checks them against the hashes the lift recorded, and binds imports between modules itself (`runtime/modules.c`).
+Jazz3d.exe and the twelve DLLs it loads are lifted one by one (`tools/lift.py`) and share one dispatch table. Each module is lifted at the base it is mapped at; Fire.dll, UWeb.dll and Editor.dll are rebased because their linked bases overlap others. Editor.dll is there for its native classes: the first level names `Editor.TransBuffer`. MSVCRT.dll ships with the game and is lifted like the rest, so its own C++ exception code runs as the game expects. The runtime maps the original files, checks them against the hashes the lift recorded, and binds imports between modules itself (`runtime/modules.c`).
 
 ## 2. Warnings the generated code may have
 
@@ -16,7 +16,7 @@ A catch's continuation is a jump into the function that caught. That function's 
 
 ## 4. Functions that install an exception frame are functions of their own
 
-After a call that never returns, MSVC pads with a `nop`. pcrecomp's walk stops at the next function only right after the call, so it ran on into the next function, which became an alias and got no landing pad. `tools/lift.py` finds every prologue that installs an MSVC exception frame (checked by pcrecomp's `eh32.frame`), seeds it, and stops every walk at the next one. Core went from 11 landing pads to 48.
+After a call that never returns, MSVC pads with a `nop`. pcrecomp's walk stops at the next function only right after the call, so it ran on into the next function, which became an alias and got no landing pad. `tools/lift.py` finds every prologue that installs an MSVC exception frame (checked by pcrecomp's `eh32.frame`), seeds it, and stops every walk at the next one. Core went from 11 landing pads to 48. The catch blocks each frame names are seeded too: those that always throw again have no resume point, so pcrecomp found none of them, but MSVCRT calls them.
 
 ## 5. Code outside `.text`
 
