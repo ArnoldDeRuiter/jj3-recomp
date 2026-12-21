@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { RELEASE, PRESS, SHOT, FILM, POKE, WAIT, END };
+enum { RELEASE, PRESS, SHOT, FILM, POKE, WAIT, END, MOUSE, BUTTON };
 enum { WAIT_LIMIT_US = 60000000 };
 typedef struct { uint64_t at; int kind, order, bytes; uint32_t value; uint8_t data[8]; } Event;
 static Event *g_events;
@@ -77,9 +77,24 @@ void script_init(void)
             e->value = (uint32_t)strtoul(name + 5, &hex, 16);
             for (unsigned byte; e->bytes < 8 && hex + 2 < name + n && sscanf(hex + 1, "%2x", &byte) == 1; hex += 2) e->data[e->bytes++] = (uint8_t)byte;
             if (!e->bytes || hex + 1 != name + n) bad(name);
+        } else if (n > 6 && !memcmp(name, "mouse=", 6)) {          /* mouse=DX/DY: the mouse moved by so many pixels */
+            int dx, dy;
+            if (sscanf(name + 6, "%d/%d", &dx, &dy) != 2) bad(name);
+            add(ms, MOUSE, (uint32_t)(uint16_t)(int16_t)dx | (uint32_t)(uint16_t)(int16_t)dy << 16);
+        } else if (n == 3 && (!memcmp(name, "lmb", 3) || !memcmp(name, "rmb", 3))) {   /* a mouse button, held like a key */
+            const uint32_t down = *name == 'l' ? 0x201u : 0x204u;                       /* WM_LBUTTONDOWN, WM_RBUTTONDOWN */
+            add(ms, BUTTON, down), add(ms + hold, BUTTON, down + 1);
         } else { const uint32_t k = key_named(name, n); add(ms, PRESS, k); add(ms + hold, RELEASE, k); }
     }
     if (g_count) qsort(g_events, (size_t)g_count, sizeof *g_events, by_time);
+}
+
+/* A scripted mouse starts in the middle of the game's window, as a player's would be. */
+static void over_window(void)
+{
+    int x, y, l, t, r, b;
+    hle_input_position(&x, &y);
+    if (g_draw_window && hle_window_screen_rect(g_draw_window, &l, &t, &r, &b) && (x < l || x >= r || y < t || y >= b)) hle_input_cursor((l + r) / 2, (t + b) / 2);
 }
 
 void script_run(void)
@@ -91,6 +106,13 @@ void script_run(void)
         else if (e->kind == FILM) g_film_until = g_now + e->value * 1000ull;
         else if (e->kind == POKE) memcpy(hle_ptr(e->value), e->data, (size_t)e->bytes);
         else if (e->kind == END) machine_exit(0);
+        else if (e->kind == MOUSE) {
+            int x, y;
+            over_window();
+            hle_input_motion((int16_t)(e->value & 0xFFFFu), (int16_t)(e->value >> 16));
+            hle_input_position(&x, &y);
+            hle_input_mouse(0x200u, x, y);                                       /* WM_MOUSEMOVE */
+        } else if (e->kind == BUTTON) { int x, y; over_window(); hle_input_position(&x, &y); hle_input_mouse(e->value, x, y); }
         else if (memcmp(hle_ptr(e->value), e->data, (size_t)e->bytes)) {
             if (g_now - (e->at + g_shift) > WAIT_LIMIT_US) { fprintf(stderr, "script: waited a minute for %08X\n", e->value); machine_exit(3); }
             return;

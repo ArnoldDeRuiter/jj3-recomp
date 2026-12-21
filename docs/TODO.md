@@ -18,5 +18,6 @@ Bug fixes and changes on top of the original go in a menu where each one can be 
 ## Still open
 
 - [x] Playing a level: walking, jumping, turning and strafing in jvillage (scripted, 15 s).
-- [ ] The mouse, and a whole level played through.
+- [ ] **The mouse.** Scripts can move it and click (`mouse=DX/DY`, `lmb`, `rmb`), and the clicks reach the game's window, but in a window WinDrv never captures the mouse (no `SetCapture`, `ClipCursor` or `GetCursorPos` ever), so scripted moves do not turn the view. Captain to try mouse look live; then find what WinDrv waits for before it captures.
+- [ ] A whole level played through.
 - [ ] Other targets: Raspberry Pi, Windows, macOS, webOS, Switch, browser.

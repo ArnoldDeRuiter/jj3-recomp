@@ -81,7 +81,7 @@ uint32_t call_with(const char *name, int n, const uint32_t *args);   /* another 
 
 /* windows.c, gdi.c */
 extern const win32hle_shim windows_shims[], gdi_shims[];
-extern uint32_t g_keyboard_hook;
+extern uint32_t g_keyboard_hook, g_draw_window;   /* the window the game last asked a DC of: what it draws in */
 void windows_screen_opened(void);              /* keeps the screen's drawing on the window's thread */
 _Noreturn void machine_exit(int code);
 void opengl_init(void);                        /* before the screen opens: a window for OpenGL */
