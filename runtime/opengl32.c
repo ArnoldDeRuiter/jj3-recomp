@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <pthread.h>
 
-enum { CONTEXT = 0x00C70001, PFD_SIZE = 40 };
+enum { GL_CONTEXT_HANDLE = 0x00C70001, PFD_SIZE = 40 };
 static SDL_GLContext g_context;
 int g_gl_current;
 static int g_width, g_height;
@@ -92,15 +92,15 @@ static void o_wglCreateContext(void)
     bind_target();
     SDL_GL_SetSwapInterval(g_config.window && !g_config.script ? 1 : 0);
     if (g_config.verbose) fprintf(stderr, "[opengl] %s, %s\n", HOST(get_string_t, glGetString)(GL_RENDERER), HOST(get_string_t, glGetString)(GL_VERSION));
-    RET(CONTEXT, 1);
+    RET(GL_CONTEXT_HANDLE, 1);
 }
 static void o_wglMakeCurrent(void)            /* (dc, context) */
 {
-    if (A32(1) == CONTEXT && g_context) SDL_GL_MakeCurrent(hle_screen_sdl_window(), g_context), g_gl_current = 1, bind_target();
+    if (A32(1) == GL_CONTEXT_HANDLE && g_context) SDL_GL_MakeCurrent(hle_screen_sdl_window(), g_context), g_gl_current = 1, bind_target();
     RET(1, 2);
 }
 static void o_wglDeleteContext(void) { RET(1, 1); }   /* kept: Unreal makes a new one when the window changes size */
-static void o_wglGetCurrentContext(void) { RET(g_gl_current ? CONTEXT : 0, 0); }
+static void o_wglGetCurrentContext(void) { RET(g_gl_current ? GL_CONTEXT_HANDLE : 0, 0); }
 static void o_wglGetCurrentDC(void) { RET(g_gl_current ? hle_gdi_window_dc() : 0, 0); }
 static void o_wglShareLists(void) { RET(1, 2); }
 static void o_wglGetProcAddress(void)         /* (name): only what is forwarded, so an extension the host lacks reads as absent */

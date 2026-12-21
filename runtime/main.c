@@ -86,20 +86,21 @@ static void ini_set(const char *section, const char *key, const char *value)
     snprintf(path, sizeof path, "%s/System/JAZZ3D.ini", g_config.save_dir);
     FILE *in = fopen(path, "rb");
     if (!in) return;
-    char *text = NULL;
-    size_t size = 0;
-    FILE *out = open_memstream(&text, &size);
+    size_t size = 0, room = 1 << 16;
+    char *text = malloc(room);
     const size_t n = strlen(key);
     int inside = 0;
-    while (out && fgets(line, sizeof line, in)) {
+    while (text && fgets(line, sizeof line, in)) {
+        char changed[4200];
         if (line[0] == '[') inside = !strncmp(line + 1, section, strlen(section)) && line[1 + strlen(section)] == ']';
-        if (inside && !strncmp(line, key, n) && line[n] == '=') { fprintf(out, "%s=%s%s", key, value, strchr(line, '\r') ? "\r\n" : "\n"); continue; }
-        fputs(line, out);
+        if (inside && !strncmp(line, key, n) && line[n] == '=') snprintf(changed, sizeof changed, "%s=%s%s", key, value, strchr(line, '\r') ? "\r\n" : "\n");
+        const char *out = inside && !strncmp(line, key, n) && line[n] == '=' ? changed : line;
+        const size_t len = strlen(out);
+        if (size + len > room && !(text = realloc(text, room = 2 * (size + len)))) break;
+        memcpy(text + size, out, len), size += len;
     }
     fclose(in);
-    if (!out) return;
-    fclose(out);
-    if ((in = fopen(path, "wb"))) fwrite(text, 1, size, in), fclose(in);
+    if (text && (in = fopen(path, "wb"))) fwrite(text, 1, size, in), fclose(in);
     free(text);
 }
 

@@ -11,6 +11,8 @@ BUILD := build-jj3/$(TARGET)
 help:
 	@echo "make jj3 [GAME=DIR]      lift your copy into $(GEN)/ once, build $(BUILD)/jj3 and start it"
 	@echo "make jj3-opengl          the same, drawn with OpenGL on the graphics card"
+	@echo "make jj3 TARGET=NAME     build for another machine, packaged in build-jj3/NAME/package/:"
+	@echo "                         ubuntu raspberrypi windows macos switch webos wasm"
 	@echo "make decompile           lift it again"
 	@echo "make build               build only"
 	@echo "make clean | distclean   remove the build | also the lifted code and work/"
@@ -25,7 +27,7 @@ build: $(GEN)/include/program.h
 	GEN_DIR=$(CURDIR)/$(GEN) BUILD_DIR=$(CURDIR)/$(BUILD) scripts/recompile.sh $(TARGET)
 
 jj3: build
-	$(BUILD)/jj3 $(ARGS) "$(GAME)"
+	$(if $(filter ubuntu,$(TARGET)),$(BUILD)/jj3 $(ARGS) "$(GAME)")
 
 jj3-opengl: build
 	$(BUILD)/jj3 --opengl $(ARGS) "$(GAME)"
