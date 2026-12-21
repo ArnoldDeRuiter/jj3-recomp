@@ -9,7 +9,10 @@ Bug fixes and changes on top of the original go in a menu where each one can be 
 
 ## Rendering
 
-- [ ] Hardware rendering through Unreal's own `OpenGLDrv.dll`, as an option beside the software renderer (decisions §10).
+- [ ] Hardware rendering through Unreal's own `OpenGLDrv.dll`, as a switch in the fixes menu; the software renderer stays the default and the reference for comparisons (decisions §10). After the level-play checks.
+  - [ ] Answer `opengl32.dll` (`wgl*` and the GL 1.x calls `OpenGLDrv` asks `GetProcAddress` for) by forwarding to the host's OpenGL.
+  - [ ] Desktop targets (Ubuntu, Windows, macOS): desktop OpenGL directly.
+  - [ ] Pi, webOS, Switch, browser: OpenGL ES 2.0 / WebGL through gl4es (MIT), which turns GL 1.x fixed-function drawing into ES 2.0.
 
 ## Still open
 
