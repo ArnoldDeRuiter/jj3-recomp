@@ -13,7 +13,7 @@ import time
 
 # (file, base): the linked base, or a free one where two modules overlap. Loaded in this order.
 MODULES = [
-    ('MSVCRT.dll', 0x78000000),
+    ('MSVCRT.dll', 0x11600000),         # rebased from 0x78000000: every module below 0x11700000 fits a 32-bit host and wasm
     ('Core.dll', 0x10100000),
     ('Engine.dll', 0x10300000),
     ('Window.dll', 0x11000000),
