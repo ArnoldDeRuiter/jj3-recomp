@@ -60,12 +60,24 @@ static int eh_jump(uint32_t va)
 
 __attribute__((constructor)) static void install_jump_hook(void) { recomp_eh_jump_hook = eh_jump; }
 
+/* The dispatch table never changes, so its answers are kept; only one thread at a time runs lifted code (the machine lock). */
+static struct { uint32_t va; recomp_func_t fn; } g_lookup[1u << 16];
+
+static recomp_func_t lookup_cached(uint32_t va)
+{
+    const uint32_t slot = (va ^ (va >> 16)) & ((1u << 16) - 1);
+    if (g_lookup[slot].va == va && g_lookup[slot].fn) return g_lookup[slot].fn;
+    const recomp_func_t fn = recomp_lookup(va);
+    if (fn) g_lookup[slot].va = va, g_lookup[slot].fn = fn;
+    return fn;
+}
+
 /* win32hle asks here for every address that is no lifted function: a handler's continuation goes to its landing pad, anything else stops the game. */
 recomp_func_t recomp_lookup_manual(uint32_t va)
 {
     recomp_ehframe_t *f = frame_resuming(va);
     if (f) recomp_eh_resume(f, va);                       /* before the table: a split lift can make a resume point an entry too */
-    const recomp_func_t lifted = recomp_lookup(va);
+    const recomp_func_t lifted = lookup_cached(va);
     if (lifted || va == RECOMP_RETADDR) return lifted;
     const recomp_func_t copied = modules_copied_code(va);
     if (copied) return copied;
