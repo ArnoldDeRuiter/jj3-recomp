@@ -15,7 +15,8 @@ static const struct { const char *name; int scan; uint8_t vk; } keys[] = {
         { "enter", 0x1C, 0x0D }, { "space", 0x39, 0x20 }, { "esc", 0x01, 0x1B }, { "up", 0xE048, 0x26 }, { "down", 0xE050, 0x28 },
         { "left", 0xE04B, 0x25 }, { "right", 0xE04D, 0x27 }, { "ctrl", 0x1D, 0x11 }, { "alt", 0x38, 0x12 }, { "tab", 0x0F, 0x09 },
         { "shift", 0x2A, 0x10 }, { "y", 0x15, 'Y' }, { "n", 0x31, 'N' }, { "p", 0x19, 'P' }, { "f1", 0x3B, 0x70 }, { "f2", 0x3C, 0x71 },
-        { "f3", 0x3D, 0x72 }, { "f10", 0x44, 0x79 }, { "1", 2, '1' }, { "2", 3, '2' }, { "3", 4, '3' }, { "4", 5, '4' } };
+        { "f3", 0x3D, 0x72 }, { "f10", 0x44, 0x79 }, { "1", 2, '1' }, { "2", 3, '2' }, { "3", 4, '3' }, { "4", 5, '4' },
+        { "w", 0x11, 'W' }, { "a", 0x1E, 'A' }, { "s", 0x1F, 'S' }, { "d", 0x20, 'D' } };
 
 static void bad(const char *item) { fprintf(stderr, "script: bad item at %s\n", item); exit(2); }
 

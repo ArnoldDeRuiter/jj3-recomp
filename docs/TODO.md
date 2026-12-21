@@ -16,5 +16,6 @@ Bug fixes and changes on top of the original go in a menu where each one can be 
 
 ## Still open
 
-- [ ] Playing a level: moving, jumping, keyboard and mouse.
+- [x] Playing a level: walking, jumping, turning and strafing in jvillage (scripted, 15 s).
+- [ ] The mouse, and a whole level played through.
 - [ ] Other targets: Raspberry Pi, Windows, macOS, webOS, Switch, browser.

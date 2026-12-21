@@ -22,7 +22,7 @@ The same is done for [the first game](https://github.com/ArnoldDeRuiter/jj1-reco
 | Starts, title screen, menus | yes, on Ubuntu |
 | Menu sounds | yes |
 | Music | yes: the patch ships it at volume 0, so the first start raises it to 160 in your save folder |
-| Starting a game | yes: the first level loads; playing it is untested |
+| Starting a game | yes: walking, jumping, turning and strafing in the first level work; the mouse is untested |
 | Graphics | Unreal's software renderer, as the original takes it without Direct3D |
 | Comparison with the original in Wine | first level start: 78% of pixels identical, 98% within 8 levels; the rest moves |
 | Other targets (Raspberry Pi, Windows, macOS, webOS, Switch, browser) | not yet |
