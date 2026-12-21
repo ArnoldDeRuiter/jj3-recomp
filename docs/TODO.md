@@ -9,7 +9,7 @@ Bug fixes and changes on top of the original go in a menu where each one can be 
 
 ## Rendering
 
-- [ ] Hardware rendering through Unreal's own `OpenGLDrv.dll`, as an option beside the software renderer (see the README section on Direct3D).
+- [ ] Hardware rendering through Unreal's own `OpenGLDrv.dll`, as an option beside the software renderer (decisions §10).
 
 ## Still open
 

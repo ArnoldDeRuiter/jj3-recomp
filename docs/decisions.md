@@ -38,3 +38,7 @@ Unreal's software renderer draws into a DIB and blits it to its window with GDI.
 ## 9. Music volume
 
 The patch's `JAZZ3D.ini` has `MusicVolume=0` (its defaults say 160, and its ReadMe lists the music volume not saving as a known problem), so the original is silent apart from sound effects. On a first start the runtime copies `JAZZ3D.ini` into the save folder, where the game reads and writes it, with only that line raised to 160. The game folder is not changed, and the in-game option still works on the copy.
+
+## 10. The software renderer, not Direct3D
+
+`JAZZ3D.ini` asks for `D3DDrv.D3DRenderDevice`, Unreal's renderer for Direct3D, the Windows interface to the 3D card. The runtime offers no Direct3D, so loading it fails and Unreal falls back to `SoftDrv.dll`, which draws every pixel on the processor and hands the frame to Windows as a plain bitmap. Direct3D 7 is a large COM interface (devices, texture surfaces, render states, `DrawPrimitive`) that would have to be rebuilt on the host's OpenGL for every target, and its pictures differ from card to card, so it could not be compared with the original pixel for pixel. The software renderer needs nothing from the host beyond a bitmap, runs the same on every target, and can be compared. Its cost is speed (the processor draws 1600×1024) and the look of 1999 software rendering, dithered texture smoothing included. The game also has `OpenGLDrv.dll`, which loads `opengl32.dll` itself; forwarding that to the host's OpenGL is the smaller way to hardware rendering, kept in docs/TODO.md.
