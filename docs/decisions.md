@@ -34,3 +34,7 @@ Unreal's software renderer draws into a DIB and blits it to its window with GDI.
 ## 8. Comparison with the original in Wine
 
 `tools/winetest/run.sh` runs the original in Wine, with Direct3D off so it takes the same software renderer, and takes the screen at given seconds. Unreal times itself with `rdtsc`, so unlike Battery Check and JJ2 the Wine side is on the real clock: compare scenes that hold still (the level start with `--args jvillage.unr`), not moments, and expect differences where things move. First result at the start of jvillage: 78% of pixels identical, 98% within 8 levels, the rest on the torches, the view through the tunnel and Jazz, which all animate. The software renderer's dithered texture smoothing (a fixed checkerboard, clearest on the sky) is in the original's pictures too.
+
+## 9. Music volume
+
+The patch's `JAZZ3D.ini` has `MusicVolume=0` (its defaults say 160, and its ReadMe lists the music volume not saving as a known problem), so the original is silent apart from sound effects. On a first start the runtime copies `JAZZ3D.ini` into the save folder, where the game reads and writes it, with only that line raised to 160. The game folder is not changed, and the in-game option still works on the copy.

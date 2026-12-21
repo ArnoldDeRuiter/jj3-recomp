@@ -57,6 +57,27 @@ static const char *absolute(const char *path)
     return full;
 }
 
+/* The patch ships JAZZ3D.ini with music at volume 0 (its ReadMe lists the volume not saving): the save folder's first copy gets its default, 160. */
+static void seed_settings(void)
+{
+    char from[1100], to[1100], line[4096];
+    snprintf(from, sizeof from, "%s/System/JAZZ3D.ini", g_config.game_dir);
+    snprintf(to, sizeof to, "%s/System", g_config.save_dir);
+    mkdir(to, 0777);
+    snprintf(to, sizeof to, "%s/System/JAZZ3D.ini", g_config.save_dir);
+    if (!access(to, F_OK)) return;
+    FILE *in = fopen(from, "rb"), *out = in ? fopen(to, "wb") : NULL;
+    int galaxy = 0, raised = 0;
+    while (out && fgets(line, sizeof line, in)) {
+        if (line[0] == '[') galaxy = !strncmp(line, "[Galaxy.GalaxyAudioSubsystem]", 29);
+        if (galaxy && !strncmp(line, "MusicVolume=0", 13) && (line[13] == '\r' || line[13] == '\n')) { fputs(line[13] == '\r' ? "MusicVolume=160\r\n" : "MusicVolume=160\n", out); raised = 1; continue; }
+        fputs(line, out);
+    }
+    if (in) fclose(in);
+    if (out) fclose(out);
+    if (raised) fprintf(stderr, "[note] music volume raised from 0 to 160 in the save folder's JAZZ3D.ini\n");
+}
+
 int main(int argc, char **argv)
 {
     SDL_SetMainReady();
@@ -98,6 +119,7 @@ int main(int argc, char **argv)
     hle_set_drive('c', g_config.game_dir);
     hle_set_drive('z', g_config.game_dir);
     hle_set_overlay(g_config.game_dir, g_config.save_dir);
+    seed_settings();
     /* Unreal leaves Running.ini when a run did not end: next time it asks about safe mode in a dialog nobody can see. */
     char running[1100];
     snprintf(running, sizeof running, "%s/System/Running.ini", g_config.save_dir);
