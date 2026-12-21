@@ -14,6 +14,7 @@
 
 Config g_config = { .window = 1 };
 static void (*g_show)(void);
+static const char *g_game_args;                  /* the game's own command line after its name: a map to start in, say */
 
 static void usage(void)
 {
@@ -28,7 +29,8 @@ static void usage(void)
                     "  --audio FILE   write what is played, as raw samples\n"
                     "  --headless     no window and no sound\n"
                     "  --verbose      say more on the terminal\n"
-                    "  --trace        name every Windows call\n", PROGRAM_ID);
+                    "  --trace        name every Windows call\n"
+                    "  --args TEXT    the game's own command line, such as a map: --args jvillage.unr\n", PROGRAM_ID);
     exit(2);
 }
 
@@ -62,7 +64,7 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         static const struct { const char *name; const char **to; } texts[] = { { "--game", &g_config.game_dir }, { "--save", &g_config.save_dir },
-                { "--script", &g_config.script }, { "--shots", &g_config.shot_dir }, { "--audio", &g_config.audio_out }, { "--date", &g_config.date }, { "--time", &g_config.time_of_day } };
+                { "--script", &g_config.script }, { "--shots", &g_config.shot_dir }, { "--audio", &g_config.audio_out }, { "--date", &g_config.date }, { "--time", &g_config.time_of_day }, { "--args", &g_game_args } };
         static const struct { const char *name; int *to, value; } flags[] = { { "--headless", &g_config.window, 0 },
                 { "--fullscreen", &g_config.fullscreen, 1 }, { "--verbose", &g_config.verbose, 1 }, { "--realtime", &g_config.realtime, 1 }, { "--trace", &win32hle_trace, 1 } };
         unsigned k = 0;
@@ -110,7 +112,9 @@ int main(int argc, char **argv)
     win32hle_register(windows_shims);
     win32hle_register(gdi_shims);
     recomp_host_init();
-    hle_set_command_line(PROGRAM_FILE);
+    static char line[4400];
+    snprintf(line, sizeof line, "%s%s%s", PROGRAM_FILE, g_game_args ? " " : "", g_game_args ? g_game_args : "");
+    hle_set_command_line(line);
     hle_on_exit = machine_exit;
     modules_load(program);                   /* a call nobody answers stops the game when it is made */
     if (hle_screen_open(PROGRAM_TITLE, g_config.fullscreen, !g_config.window)) return 1;

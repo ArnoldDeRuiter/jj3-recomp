@@ -30,3 +30,7 @@ Unreal's software renderer draws into a DIB and blits it to its window with GDI.
 ## 7. Notes, not stops
 
 `CreatePatternBrush` draws its pattern as plain grey and says so once on the terminal. pcrecomp already draws hatch brushes as solid ones. Every other call the runtime does not answer stops the game with the call's name.
+
+## 8. Comparison with the original in Wine
+
+`tools/winetest/run.sh` runs the original in Wine, with Direct3D off so it takes the same software renderer, and takes the screen at given seconds. Unreal times itself with `rdtsc`, so unlike Battery Check and JJ2 the Wine side is on the real clock: compare scenes that hold still (the level start with `--args jvillage.unr`), not moments, and expect differences where things move. First result at the start of jvillage: 78% of pixels identical, 98% within 8 levels, the rest on the torches, the view through the tunnel and Jazz, which all animate. The software renderer's dithered texture smoothing (a fixed checkerboard, clearest on the sky) is in the original's pictures too.
