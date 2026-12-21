@@ -23,7 +23,7 @@ The same is done for [the first game](https://github.com/ArnoldDeRuiter/jj1-reco
 | Menu sounds | yes |
 | Music | yes: the patch ships it at volume 0, so the first start raises it to 160 in your save folder |
 | Starting a game | yes: walking, jumping, turning and strafing in the first level work; the mouse is untested |
-| Graphics | Unreal's software renderer, as the original takes it without Direct3D; or OpenGL on the graphics card with `make jj3-opengl` (faster, no dither, but darker: that renderer ignores the brightness setting) |
+| Graphics | OpenGL on the graphics card with `make jj3-opengl` (recommended on Ubuntu and Windows), or Unreal's software renderer with `make jj3`; see [Graphics](#graphics) |
 | Comparison with the original in Wine | first level start: 78% of pixels identical, 98% within 8 levels; the rest moves |
 | Other targets | Raspberry Pi, Windows, the webOS TV and the browser play the first level the same as Ubuntu, to the byte (under qemu, Wine and Chrome here); macOS and Switch build, untried. OpenGL works on Ubuntu and Windows |
 
@@ -57,6 +57,33 @@ start right away. A `local.mk` with `GAME = /path/to/your/jj3` saves typing it.
 | `make decompile` | lift again |
 | `make build` | build only |
 | `make clean` / `make distclean` | remove the build / also the lifted code |
+
+## Graphics
+
+JJ3 was made for Direct3D 7, which the runtime does not provide (why: [docs/decisions.md](docs/decisions.md) §10).
+Two of the game's own renderers work instead. You pick one per start; it is stored in the save folder's `JAZZ3D.ini`,
+never in your copy.
+
+**OpenGL** (`make jj3-opengl`, or `--opengl`) lifts the game's `OpenGLDrv.dll` and hands its drawing to your graphics
+card. It looks and runs better than the software renderer:
+
+- textures are filtered smoothly, with no dither pattern on the sky and walls;
+- the graphics card does the work, so full screen at a high resolution stays smooth;
+- it works on Ubuntu, and in the Windows build.
+
+Its drawbacks:
+
+- the picture is darker, because this version of the renderer ignores the brightness setting (a correction is on the
+  [TODO list](docs/TODO.md) as a switchable fix);
+- the picture depends on the graphics card and driver, so it cannot be compared with the original to the pixel;
+- not yet on the Raspberry Pi, the TV, the Switch or in the browser: those only have OpenGL ES, which needs a
+  translation layer (gl4es) first. macOS is untried.
+
+**Software** (`make jj3`) is Unreal's own renderer on the processor, as the original falls back to it without
+Direct3D. It is what every target runs, and the reference for the comparisons with the original and between targets.
+It shows the dithered smoothing of 1999 and is slow at large window sizes: the processor draws every pixel.
+
+## More options
 
 Run `build-jj3/ubuntu/jj3 --help` for the rest: scripted runs, pictures and sound to files, a fixed clock.
 
