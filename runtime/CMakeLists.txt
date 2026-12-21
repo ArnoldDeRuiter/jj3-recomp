@@ -65,7 +65,8 @@ file(GLOB_RECURSE gen CONFIGURE_DEPENDS ${GEN_DIR}/src/*.c)
 add_library(gen OBJECT ${gen})
 target_include_directories(gen PRIVATE ${headers})
 target_link_libraries(gen PRIVATE ${JAZZ_SDL})
-target_compile_options(gen PRIVATE -Wall -Werror -Wno-unused-label -Wno-unused-variable -Wno-unused-but-set-variable -Wno-infinite-recursion -O1 -fno-strict-aliasing "SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/machine.h")
+target_compile_options(gen PRIVATE -Wall -Werror -Wno-unused-label -Wno-unused-variable -Wno-unused-but-set-variable -Wno-infinite-recursion -O1 -foptimize-sibling-calls -fno-strict-aliasing "SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/machine.h")
+# -foptimize-sibling-calls: a tail call into another piece of a split body must be a jump, or a loop across pieces grows the host stack.
 target_compile_definitions(gen PRIVATE RECOMP_GENERATED_CODE=)
 if(CMAKE_C_COMPILER_ID MATCHES "Clang")
   target_compile_options(gen PRIVATE -Wno-self-assign)            # mov eax, eax lifts to eax = eax
