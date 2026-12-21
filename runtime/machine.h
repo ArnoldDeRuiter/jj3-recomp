@@ -83,6 +83,7 @@ int clock_set_date(const char *date, const char *time_of_day);   /* YYYY-MM-DD a
 
 /* clock.c */
 extern const win32hle_shim clock_shims[];
+extern const win32hle_shim virtual_shims[];
 
 /* sound.c: the looping waveOut buffer */
 void sound_init(void);

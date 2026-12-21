@@ -173,6 +173,7 @@ int main(int argc, char **argv)
         opengl_init();
     }
     win32hle_register(module_shims);         /* the first answer to a name wins */
+    win32hle_register(virtual_shims);
     win32hle_register(seh_shims);
     win32hle_register(unicode_shims);
     win32hle_register(clock_shims);
