@@ -56,3 +56,13 @@ With `--opengl` the save folder's `JAZZ3D.ini` names `OpenGLDrv.OpenGLRenderDevi
 - This OpenGLDrv has no gamma code, so Unreal's Brightness setting does nothing with it and the picture is darker than the software renderer's (the mean about 60% of it at the start of jvillage). That is the original's behaviour; a brightness correction belongs in the fixes menu.
 
 Scripted runs take a fixed date (15 June 1999, 12:00) unless `--date` says otherwise: Unreal seeds its random numbers from it, and with it two runs give the same pictures to the byte.
+
+## 12. Other targets
+
+JJ3 builds from the same `runtime/` for every target, with the build files of jj2-recomp. `make targets` (`tests/test_targets.py`) starts the first level (`--args jvillage.unr`) at 640x480 with a short script and compares each target's pictures and sound with Ubuntu's, byte for byte. What JJ3 needed beyond JJ2:
+
+- **Every module below 0x11700000.** On 32-bit hosts (the TV, the browser) a guest address is a host address, and the fixed images must stay below `HLE_FIXED_END`. MSVCRT.dll's own base is 0x78000000; it is lifted at 0x11600000 instead, above Editor.dll.
+- **VirtualAlloc 64 KB-aligned on 32-bit hosts.** pcrecomp's flat host maps a reservation anywhere with a plain `mmap`, aligned to 4 KB. Unreal's allocator finds a block's pool from the address's top 16 bits, as Windows' 64 KB granularity allows, so it freed the wrong pool and crashed. `runtime/flat_align.c` wraps `hle_vm_reserve` on the TV and aligns it.
+- **Unaligned floats on 32-bit ARM.** The lift writes x87 loads and stores as plain `float`/`double` casts, which machine.h's unaligned types never reach, and Core reads a `float` at an odd address. `tools/lift.py` turns those casts into `MEMF`/`MEMD`, which mean the same on other hosts (Ubuntu's pictures stay identical) and are unaligned reads on ARM.
+- **Windows keeps writes out of the game folder.** pcrecomp's overlay only takes paths that start with `/`, so on a Windows host the game's settings and log were written into its own folder. `runtime/windows_paths.c` wraps pcrecomp's two path lookups there and sends every write under the game folder to the save folder, and lets reads find that copy first. The same fix is in jj2-recomp.
+- **clang (macOS)** warns about a register assigned to itself (`mov eax, eax`); that warning is off for lifted code.
