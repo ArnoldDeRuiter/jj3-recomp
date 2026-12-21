@@ -25,7 +25,7 @@ The same is done for [the first game](https://github.com/ArnoldDeRuiter/jj1-reco
 | Starting a game | yes: walking, jumping, turning and strafing in the first level work; the mouse is untested |
 | Graphics | Unreal's software renderer, as the original takes it without Direct3D; or OpenGL on the graphics card with `make jj3-opengl` (faster, no dither, but darker: that renderer ignores the brightness setting) |
 | Comparison with the original in Wine | first level start: 78% of pixels identical, 98% within 8 levels; the rest moves |
-| Other targets | Raspberry Pi, Windows, the webOS TV and the browser play the first level the same as Ubuntu, to the byte (under qemu, Wine and Chrome here); macOS and Switch build, untried. OpenGL is Ubuntu only so far |
+| Other targets | Raspberry Pi, Windows, the webOS TV and the browser play the first level the same as Ubuntu, to the byte (under qemu, Wine and Chrome here); macOS and Switch build, untried. OpenGL works on Ubuntu and Windows |
 
 What is left, and the fixes planned as switchable options, is in [docs/TODO.md](docs/TODO.md).
 The findings that started it are in [docs/census.md](docs/census.md), and what the runtime does differently from the
