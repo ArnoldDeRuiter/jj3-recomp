@@ -155,6 +155,25 @@ def bounded(true_extent, framed, bisect):
     return walk
 
 
+UNALIGNED = (('*(float*)&MEM32(', 'MEMF('), ('*(float*)ADDR(', 'MEMF('), ('*(double*)ADDR(', 'MEMD('))
+
+
+def through_mem_macros(out):
+    """x87 loads and stores go through MEMF and MEMD, which machine.h makes unaligned on 32-bit ARM; elsewhere they mean the same."""
+    for name in os.listdir(out):
+        if not name.endswith('.c'):
+            continue
+        path = os.path.join(out, name)
+        with open(path) as f:
+            text = f.read()
+        changed = text
+        for cast, macro in UNALIGNED:
+            changed = changed.replace(cast, macro)
+        if changed != text:
+            with open(path, 'w', newline='\n') as f:
+                f.write(changed)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--pcrecomp', required=True)
@@ -221,6 +240,7 @@ def main():
             json.dump({'functions': [{'address': x, 'entry_kind': 'start'} for x in sorted(functions)]}, f)
         stats, entries = lift_image(path, catalog, out, seeds=seeds, split=SPLIT, log=lambda s: print(s, flush=True))
         os.remove(os.path.join(out, 'recomp_part.c'))       # a part table is for hosts that link modules as DLLs
+        through_mem_macros(out)
         if stats['errors']:
             sys.exit(f'lift: {stats["errors"]} functions of {name} did not lift')
         json.dump(entries, open(os.path.join(rebased, stem + '.entries.json'), 'w'))
