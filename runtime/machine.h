@@ -10,6 +10,26 @@ uint64_t machine_rdtsc(void);
 #undef __rdtsc
 #define __rdtsc machine_rdtsc
 
+#if defined(RECOMP_GENERATED_CODE) && defined(__clang__) && defined(__has_attribute)
+#if __has_attribute(musttail)
+/* clang makes a tail call a jump, so the RECOMP_EH_LEAVE after it never ran and a dead frame stayed listed: pop it first. */
+static recomp_ehframe_t *const _ehf_live __attribute__((unused)) = 0;
+#undef RECOMP_EH_FRAME
+#define RECOMP_EH_FRAME(off_, list_)                                          \
+    recomp_ehframe_t _ehf;                                                    \
+    recomp_ehframe_t *const _ehf_live __attribute__((unused)) = &_ehf;        \
+    _ehf.entry_esp = g_esp;                                                   \
+    _ehf.func = g_cur_func;                                                   \
+    _ehf.off = (off_);                                                        \
+    _ehf.resume_at = (list_);                                                 \
+    recomp_eh_push(&_ehf);                                                    \
+    if (setjmp(_ehf.jb)) { RECOMP_REGS_IN(); _flag_k = FK_NONE; RECOMP_X87_CLEAR(); \
+                           _itail_tgt = _ehf.resume; goto _ljump; }
+#undef RECOMP_TAIL_CALL
+#define RECOMP_TAIL_CALL(fn) { if (_ehf_live) recomp_eh_pop(_ehf_live); __attribute__((musttail)) return (fn)(); }
+#endif
+#endif
+
 /* A body the lift shares between entries learns its entry here: every lifted function is void(void), as wasm tail calls need. */
 extern uint32_t g_join_entry;
 #if defined(__clang__) && defined(__has_attribute)
