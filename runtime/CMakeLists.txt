@@ -97,7 +97,8 @@ target_link_libraries(${id} PRIVATE gdi ${JAZZ_SDL} Threads::Threads m)
 if(JAZZ_TARGET STREQUAL "webos")
   # On a 32-bit host a guest address is a host address: the program loads high, so the game's 0x400000 is free.
   set_target_properties(gen layer gdi ${id} PROPERTIES POSITION_INDEPENDENT_CODE ON)
-  target_link_options(${id} PRIVATE -pie)
+  target_link_options(${id} PRIVATE -pie -Wl,--wrap=hle_vm_reserve)
+  target_sources(${id} PRIVATE flat_align.c)   # VirtualAlloc 64 KB-aligned, as Windows gives it
 endif()
 if(JAZZ_TARGET STREQUAL "windows")
   target_sources(${id} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/targets/windows.rc windows_paths.c)
