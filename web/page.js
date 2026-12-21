@@ -19,11 +19,10 @@ function menu() {
 }
 
 async function install(files) {
-  const exe = files.find(f => f.name.toUpperCase() === PROGRAM.toUpperCase());
+  const exe = files.find(f => f.webkitRelativePath.toUpperCase().endsWith(`/${PROGRAM.toUpperCase()}`));   // PROGRAM may sit in a folder
   if (!exe) { say(`That folder has no ${PROGRAM}. Choose the folder of the game.`); return; }
-  const folder = f => f.webkitRelativePath.slice(0, f.webkitRelativePath.lastIndexOf('/') + 1);
   say('Copying…');
-  const top = folder(exe);                                         // the game keeps its folders and the case of its names
+  const top = exe.webkitRelativePath.slice(0, -PROGRAM.length);    // the game keeps its folders and the case of its names
   for (const f of files.filter(f => f.webkitRelativePath.startsWith(top))) {
     const parts = f.webkitRelativePath.slice(top.length).split('/');
     for (let i = 1; i < parts.length; i++) {

@@ -81,13 +81,25 @@ class Page:
         self.wait('!!window.jazzPage', 60)
         node = self.call('Runtime.evaluate', expression='document.getElementById("files")')['result']['objectId']
         self.call('DOM.setFileInputFiles', files=[game], objectId=node)
-        self.wait('!document.getElementById("play").hidden', 60)
+        self.wait('!document.getElementById("play").hidden', 300)    # JJ3 is 172 MB
 
     def close(self):
         self.chrome.terminate()
         self.chrome.wait()
         self.server.shutdown()
         shutil.rmtree(self.profile, ignore_errors=True)
+
+
+def seed(page, host, there):
+    """Copy the files under host into the page's file system at there, as the other targets find them in their save folder."""
+    for root, _, files in os.walk(host):
+        rel = os.path.relpath(root, host)
+        target = there if rel == '.' else f'{there}/{rel}'
+        page.js(f'(p => {{ if (!jazzPage.FS.analyzePath(p).exists) jazzPage.FS.mkdir(p); }})({json.dumps(target)})')
+        for name in files:
+            with open(os.path.join(root, name), 'rb') as f:
+                data = base64.b64encode(f.read()).decode()
+            page.js(f'jazzPage.FS.writeFile({json.dumps(target + "/" + name)}, Uint8Array.from(atob("{data}"), c => c.charCodeAt(0)))')
 
 
 def play(folder, game, out, args):
@@ -98,6 +110,7 @@ def play(folder, game, out, args):
     try:
         page.install(game)
         page.js('["/jazz/out", "/jazz/out/save"].forEach(d => jazzPage.FS.mkdir(d))')
+        seed(page, os.path.join(out, 'save'), '/jazz/out/save')
         page.js(f'setTimeout(() => jazzPage.start([...{json.dumps(args)}, jazzPage.GAME]), 0)')
         page.wait('window.jazzExit !== undefined', 600)
         for name in page.js('jazzPage.FS.readdir("/jazz/out").filter(n => n.includes("."))'):

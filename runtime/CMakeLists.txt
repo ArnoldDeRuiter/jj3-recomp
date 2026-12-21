@@ -115,6 +115,10 @@ elseif(JAZZ_TARGET STREQUAL "macos")
 elseif(JAZZ_TARGET STREQUAL "switch")
   nx_generate_nacp(OUTPUT ${id}.nacp NAME "${PROGRAM_TITLE}" AUTHOR "recompiled from your own copy" VERSION "1.0")
   nx_create_nro(${id} NACP ${id}.nacp)
+elseif(JAZZ_TARGET STREQUAL "wasm" AND JAZZ_WASM_NODE)
+  # For finding faults: the same program run by Node on the real files, with function names for its profiler.
+  target_link_options(${id} PRIVATE -sPTHREAD_POOL_SIZE=4 -sINITIAL_MEMORY=768MB -sMAXIMUM_MEMORY=2GB -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8MB -sDEFAULT_PTHREAD_STACK_SIZE=4MB -sGLOBAL_BASE=292552704 -sEXIT_RUNTIME=1
+    -sENVIRONMENT=node -sNODERAWFS=1 --profiling-funcs)
 elseif(JAZZ_TARGET STREQUAL "wasm")
   # The modules sit at their own addresses in wasm memory: everything of the program's own starts above them (HLE_FIXED_END).
   target_link_options(${id} PRIVATE -sPTHREAD_POOL_SIZE=4 -sINITIAL_MEMORY=768MB -sMAXIMUM_MEMORY=2GB -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8MB -sDEFAULT_PTHREAD_STACK_SIZE=4MB -sGLOBAL_BASE=292552704 -sEXIT_RUNTIME=1
@@ -122,6 +126,6 @@ elseif(JAZZ_TARGET STREQUAL "wasm")
   set_target_properties(${id} PROPERTIES OUTPUT_NAME jazz)          # the page loads jazz.js
   file(STRINGS ${GEN_DIR}/include/program.h line REGEX "#define PROGRAM_FILE ")
   string(REGEX REPLACE ".*\"(.*)\".*" "\\1" PROGRAM_FILE "${line}")
-  file(WRITE "${CMAKE_BINARY_DIR}/edition.js" "const PROGRAM = '${PROGRAM_FILE}', EDITION = '${PROGRAM_ID}', TITLE = '${PROGRAM_TITLE}';\n")
+  file(WRITE "${CMAKE_BINARY_DIR}/edition.js" "const PROGRAM = 'System/${PROGRAM_FILE}', EDITION = '${PROGRAM_ID}', TITLE = '${PROGRAM_TITLE}';\n")
   add_custom_target(page ALL COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/../web" "${CMAKE_BINARY_DIR}")
 endif()
