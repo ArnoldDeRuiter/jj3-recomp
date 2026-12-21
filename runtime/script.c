@@ -107,7 +107,8 @@ static void save_picture(const char *path)
     int w, h, pitch, bits;
     unsigned seq;
     const int dd = hle_dd_frame(&px, &w, &h, &pitch, &bits, &palette, &seq) && bits == 8 && palette;
-    if (!dd && !(hle_gdi_window_frame(&px, &w, &h, &pitch, &bits, &seq) && bits == 32)) return;
+    if (!dd && g_config.opengl) { if (!opengl_frame(&px, &w, &h, &pitch)) return; }
+    else if (!dd && !(hle_gdi_window_frame(&px, &w, &h, &pitch, &bits, &seq) && bits == 32)) return;
     FILE *f = fopen(path, "wb");
     if (!f) { perror(path); exit(1); }
     fprintf(f, "P6\n%d %d\n255\n", w, h);

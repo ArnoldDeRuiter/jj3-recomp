@@ -4,7 +4,7 @@
 #include <pthread.h>
 #include <string.h>
 
-uint32_t g_keyboard_hook;
+uint32_t g_keyboard_hook, g_draw_window;
 
 void machine_cpuid(void)
 {
@@ -31,6 +31,7 @@ static void w_GetDC(void)
     static int width, height;
     const uint32_t window = A32(0);
     if (window) {
+        g_draw_window = window;
         static uint32_t rect;
         if (!rect) rect = hle_va(hle_heap_alloc(16, 1));
         const uint32_t args[2] = { window, rect };

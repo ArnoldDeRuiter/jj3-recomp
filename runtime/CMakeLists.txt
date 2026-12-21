@@ -58,7 +58,7 @@ set_source_files_properties(${layer}/kernel32.c PROPERTIES COMPILE_DEFINITIONS h
 set_source_files_properties(${layer}/host_lite.c PROPERTIES COMPILE_DEFINITIONS recomp_lookup_manual=pcrecomp_lookup_manual)
 set_source_files_properties(${layer}/ddraw.c PROPERTIES COMPILE_DEFINITIONS nanosleep=clock_vblank_sleep)
 
-add_executable(${id} main.c modules.c seh.c unicode.c time.c clock.c sound.c script.c windows.c $<TARGET_OBJECTS:gen> $<TARGET_OBJECTS:layer>)
+add_executable(${id} main.c modules.c seh.c unicode.c time.c clock.c sound.c script.c windows.c opengl32.c opengl32_calls.c $<TARGET_OBJECTS:gen> $<TARGET_OBJECTS:layer>)
 target_include_directories(${id} PRIVATE ${headers})
 target_compile_options(${id} PRIVATE -Wall -Wextra -Werror -O2 -fno-strict-aliasing)
 add_library(gdi OBJECT gdi.c)

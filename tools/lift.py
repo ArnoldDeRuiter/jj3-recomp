@@ -25,6 +25,7 @@ MODULES = [
     ('Fire.dll', 0x11200000),
     ('IpDrv.dll', 0x10700000),
     ('UWeb.dll', 0x11300000),
+    ('OpenGLDrv.dll', 0x10000000),      # Unreal's OpenGL renderer, used with --opengl
     ('Editor.dll', 0x11400000),         # rebased: overlaps Core and Engine; loaded for the native classes some maps name
 ]
 SPLIT = 300

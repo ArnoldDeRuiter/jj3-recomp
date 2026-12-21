@@ -200,8 +200,22 @@ static void wide_to_narrow(uint32_t w, char *out, size_t n)
     out[k] = 0;
 }
 
+/* System DLLs a module loads by name to ask for calls pcrecomp answers: a handle that is no lifted module. */
+enum { OPENGL32 = 0x7F0D0000 };           /* opengl32.dll: not lifted, its calls are the host's (opengl32.c) */
+static uint32_t system_dll(const char *name)
+{
+    static const char *const names[] = { "opengl32", "gdi32", "user32", "kernel32" };
+    for (uint32_t k = 0; k < sizeof names / sizeof *names; k++) {
+        const size_t n = strlen(names[k]);
+        if (strncasecmp(name, names[k], n) || (name[n] && strcasecmp(name + n, ".dll"))) continue;
+        return k || g_config.opengl ? OPENGL32 + k * 0x10000u : 0;
+    }
+    return 0;
+}
 static uint32_t load(const char *name)
 {
+    const uint32_t system = system_dll(name);
+    if (system) return system;
     const int m = module_index(name);
     if (m < 0) return 0;
     attach(m);
@@ -258,8 +272,9 @@ static void k_GetProcAddress(void)
     const uint32_t what = A32(1);
     if (m < 0) {                                        /* a system DLL: pcrecomp's answer, by name */
         if (what < 0x10000u) hle_fatal("GetProcAddress of ordinal %u from %08X", what, A32(0));
-        const uint32_t va = hle_resolve((const char *)hle_ptr(what));
-        if (!va) { if (g_config.verbose) fprintf(stderr, "[modules] GetProcAddress(%s): not answered\n", (const char *)hle_ptr(what)); hle_set_last_error(127); }
+        const char *name = (const char *)hle_ptr(what);
+        const uint32_t va = A32(0) == OPENGL32 ? hle_resolve_or_stub(name) : hle_resolve(name);   /* OpenGLDrv wants every GL 1.1 name */
+        if (!va) { if (g_config.verbose) fprintf(stderr, "[modules] GetProcAddress(%s): not answered\n", name); hle_set_last_error(127); }
         RET(va, 2);
     }
     const uint32_t va = export_of(m, what);

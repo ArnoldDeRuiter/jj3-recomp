@@ -30,6 +30,7 @@ static void usage(void)
                     "  --headless     no window and no sound\n"
                     "  --verbose      say more on the terminal\n"
                     "  --trace        name every Windows call\n"
+                    "  --opengl       draw with Unreal's OpenGL renderer on the graphics card, not its software one\n"
                     "  --args TEXT    the game's own command line, such as a map: --args jvillage.unr\n", PROGRAM_ID);
     exit(2);
 }
@@ -78,6 +79,42 @@ static void seed_settings(void)
     if (raised) fprintf(stderr, "[note] music volume raised from 0 to 160 in the save folder's JAZZ3D.ini\n");
 }
 
+/* Sets one key of the save folder's JAZZ3D.ini, in its section, keeping the file's line ends. */
+static void ini_set(const char *section, const char *key, const char *value)
+{
+    char path[1100], line[4096];
+    snprintf(path, sizeof path, "%s/System/JAZZ3D.ini", g_config.save_dir);
+    FILE *in = fopen(path, "rb");
+    if (!in) return;
+    char *text = NULL;
+    size_t size = 0;
+    FILE *out = open_memstream(&text, &size);
+    const size_t n = strlen(key);
+    int inside = 0;
+    while (out && fgets(line, sizeof line, in)) {
+        if (line[0] == '[') inside = !strncmp(line + 1, section, strlen(section)) && line[1 + strlen(section)] == ']';
+        if (inside && !strncmp(line, key, n) && line[n] == '=') { fprintf(out, "%s=%s%s", key, value, strchr(line, '\r') ? "\r\n" : "\n"); continue; }
+        fputs(line, out);
+    }
+    fclose(in);
+    if (!out) return;
+    fclose(out);
+    if ((in = fopen(path, "wb"))) fwrite(text, 1, size, in), fclose(in);
+    free(text);
+}
+
+/* The renderer the game picks first: OpenGL with --opengl, else what the game's own JAZZ3D.ini names (Direct3D, which falls back to software). */
+static void choose_renderer(void)
+{
+    char path[1100], line[4096], device[256] = "D3DDrv.D3DRenderDevice";
+    snprintf(path, sizeof path, "%s/System/JAZZ3D.ini", g_config.game_dir);
+    FILE *in = fopen(path, "rb");
+    while (in && fgets(line, sizeof line, in))
+        if (!strncmp(line, "GameRenderDevice=", 17)) { sscanf(line + 17, "%255[^\r\n]", device); break; }
+    if (in) fclose(in);
+    ini_set("Engine.Engine", "GameRenderDevice", g_config.opengl ? "OpenGLDrv.OpenGLRenderDevice" : device);
+}
+
 int main(int argc, char **argv)
 {
     SDL_SetMainReady();
@@ -87,7 +124,7 @@ int main(int argc, char **argv)
         static const struct { const char *name; const char **to; } texts[] = { { "--game", &g_config.game_dir }, { "--save", &g_config.save_dir },
                 { "--script", &g_config.script }, { "--shots", &g_config.shot_dir }, { "--audio", &g_config.audio_out }, { "--date", &g_config.date }, { "--time", &g_config.time_of_day }, { "--args", &g_game_args } };
         static const struct { const char *name; int *to, value; } flags[] = { { "--headless", &g_config.window, 0 },
-                { "--fullscreen", &g_config.fullscreen, 1 }, { "--verbose", &g_config.verbose, 1 }, { "--realtime", &g_config.realtime, 1 }, { "--trace", &win32hle_trace, 1 } };
+                { "--fullscreen", &g_config.fullscreen, 1 }, { "--verbose", &g_config.verbose, 1 }, { "--realtime", &g_config.realtime, 1 }, { "--trace", &win32hle_trace, 1 }, { "--opengl", &g_config.opengl, 1 } };
         unsigned k = 0;
         while (k < sizeof texts / sizeof *texts && strcmp(a, texts[k].name)) k++;
         if (k < sizeof texts / sizeof *texts) { if (++i == argc) usage(); *texts[k].to = argv[i]; continue; }
@@ -110,6 +147,7 @@ int main(int argc, char **argv)
     if (g_config.shot_dir) g_config.shot_dir = absolute(g_config.shot_dir);
     g_clock_virtual = g_config.script && !g_config.realtime;
     g_date_start = (int64_t)time(NULL);
+    if (g_clock_virtual && !g_config.date) g_config.date = "1999-06-15", g_config.time_of_day = g_config.time_of_day ? g_config.time_of_day : "12:00:00";   /* a scripted run is the same every time: Unreal seeds from the date */
     if (g_config.date && clock_set_date(g_config.date, g_config.time_of_day)) usage();
     snprintf(program, sizeof program, "%s/System", g_config.game_dir);
     sound_init();
@@ -120,12 +158,19 @@ int main(int argc, char **argv)
     hle_set_drive('z', g_config.game_dir);
     hle_set_overlay(g_config.game_dir, g_config.save_dir);
     seed_settings();
+    choose_renderer();
     /* Unreal leaves Running.ini when a run did not end: next time it asks about safe mode in a dialog nobody can see. */
     char running[1100];
     snprintf(running, sizeof running, "%s/System/Running.ini", g_config.save_dir);
     if (!unlink(running)) fprintf(stderr, "[note] the last run did not end cleanly; starting normally, not in safe mode\n");
     snprintf(registry, sizeof registry, "%s/registry.txt", g_config.save_dir);
     hle_reg_load(registry);                  /* the settings the game keeps in the registry, saved on every change */
+    if (g_config.opengl) {
+        if (!g_config.window) { fprintf(stderr, "%s: --opengl needs a window, so not --headless\n", PROGRAM_ID); return 2; }
+        win32hle_register(opengl_shims);
+        win32hle_register(gl_shims);
+        opengl_init();
+    }
     win32hle_register(module_shims);         /* the first answer to a name wins */
     win32hle_register(seh_shims);
     win32hle_register(unicode_shims);

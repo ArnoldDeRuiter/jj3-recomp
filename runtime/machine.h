@@ -40,7 +40,7 @@ typedef double __attribute__((aligned(1), may_alias)) machine_double;
 
 typedef struct {
     const char *game_dir, *save_dir, *script, *shot_dir, *audio_out, *date, *time_of_day;
-    int window, fullscreen, verbose, realtime;
+    int window, fullscreen, verbose, realtime, opengl;
 } Config;
 extern Config g_config;
 
@@ -84,4 +84,7 @@ extern const win32hle_shim windows_shims[], gdi_shims[];
 extern uint32_t g_keyboard_hook;
 void windows_screen_opened(void);              /* keeps the screen's drawing on the window's thread */
 _Noreturn void machine_exit(int code);
+void opengl_init(void);                        /* before the screen opens: a window for OpenGL */
+int opengl_frame(const uint8_t **pixels, int *w, int *h, int *pitch);   /* the last OpenGL frame, 32-bit BGRX, top row first */
+extern const win32hle_shim opengl_shims[], gl_shims[];
 #endif

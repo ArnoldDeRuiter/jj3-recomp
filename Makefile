@@ -6,10 +6,11 @@ GAME ?= games/jj3
 GEN := gen-jj3
 BUILD := build-jj3/$(TARGET)
 .DEFAULT_GOAL := help
-.PHONY: help jj3 decompile build clean distclean
+.PHONY: help jj3 jj3-opengl decompile build clean distclean
 
 help:
 	@echo "make jj3 [GAME=DIR]      lift your copy into $(GEN)/ once, build $(BUILD)/jj3 and start it"
+	@echo "make jj3-opengl          the same, drawn with OpenGL on the graphics card"
 	@echo "make decompile           lift it again"
 	@echo "make build               build only"
 	@echo "make clean | distclean   remove the build | also the lifted code and work/"
@@ -25,6 +26,9 @@ build: $(GEN)/include/program.h
 
 jj3: build
 	$(BUILD)/jj3 $(ARGS) "$(GAME)"
+
+jj3-opengl: build
+	$(BUILD)/jj3 --opengl $(ARGS) "$(GAME)"
 
 clean:
 	rm -rf build-jj3
