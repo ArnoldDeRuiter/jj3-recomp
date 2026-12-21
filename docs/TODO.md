@@ -6,6 +6,7 @@ Bug fixes and changes on top of the original go in a menu where each one can be 
 
 - [ ] The menu itself: where it lives (a key in the game, a launcher screen or a settings file first), and where the choices are kept (the save folder).
 - [ ] **Music volume.** The patch ships `JAZZ3D.ini` with `MusicVolume=0` and its ReadMe lists the volume not saving. For now the runtime always raises it to 160 in the save folder's copy (`seed_settings` in `runtime/main.c`, decisions §9); move that into the menu, and find out why the volume does not save.
+  - Found so far: the patch's scripts (`CalyGame.u`) change the volume with the console command `set ini:Engine.Engine.AudioDevice MusicVolume N`, from the options menu and also while loading a save and in the scripted tutorial, and Unreal writes every setting back when it exits. So a quit while a script has the music turned down keeps that value, which is the likely way `0` got into the shipped file. Still to check: change the volume in the menu, quit through the menu, and read `[Galaxy.GalaxyAudioSubsystem] MusicVolume` in the save folder.
 
 ## Rendering
 
