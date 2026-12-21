@@ -9,9 +9,10 @@ Bug fixes and changes on top of the original go in a menu where each one can be 
 
 ## Rendering
 
-- [ ] Hardware rendering through Unreal's own `OpenGLDrv.dll`, as a switch in the fixes menu; the software renderer stays the default and the reference for comparisons (decisions §10). After the level-play checks.
-  - [ ] Answer `opengl32.dll` (`wgl*` and the GL 1.x calls `OpenGLDrv` asks `GetProcAddress` for) by forwarding to the host's OpenGL.
-  - [ ] Desktop targets (Ubuntu, Windows, macOS): desktop OpenGL directly.
+- [x] Hardware rendering through Unreal's own `OpenGLDrv.dll`: `--opengl`, `make jj3-opengl` (decisions §11). Title, menus, the first level and walking work on Ubuntu.
+  - [ ] Into the fixes menu as a switch; the software renderer stays the default and the reference for comparisons.
+  - [ ] **Brightness with OpenGL.** OpenGLDrv ignores Unreal's Brightness setting, so its picture is darker than the software one; a correction (a gamma step when the framebuffer is shown) belongs in the fixes menu.
+  - [ ] Desktop targets (Windows, macOS): desktop OpenGL directly; to be built and tried.
   - [ ] Pi, webOS, Switch, browser: OpenGL ES 2.0 / WebGL through gl4es (MIT), which turns GL 1.x fixed-function drawing into ES 2.0.
 
 ## Still open

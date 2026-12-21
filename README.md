@@ -23,7 +23,7 @@ The same is done for [the first game](https://github.com/ArnoldDeRuiter/jj1-reco
 | Menu sounds | yes |
 | Music | yes: the patch ships it at volume 0, so the first start raises it to 160 in your save folder |
 | Starting a game | yes: walking, jumping, turning and strafing in the first level work; the mouse is untested |
-| Graphics | Unreal's software renderer, as the original takes it without Direct3D |
+| Graphics | Unreal's software renderer, as the original takes it without Direct3D; or OpenGL on the graphics card with `make jj3-opengl` (faster, no dither, but darker: that renderer ignores the brightness setting) |
 | Comparison with the original in Wine | first level start: 78% of pixels identical, 98% within 8 levels; the rest moves |
 | Other targets (Raspberry Pi, Windows, macOS, webOS, Switch, browser) | not yet |
 
@@ -51,6 +51,7 @@ start right away. A `local.mk` with `GAME = /path/to/your/jj3` saves typing it.
 |---|---|
 | `make jj3` | lift once, build, play |
 | `make jj3 ARGS=--fullscreen` | the same, full screen |
+| `make jj3-opengl` | drawn with OpenGL on the graphics card instead of the software renderer |
 | `make decompile` | lift again |
 | `make build` | build only |
 | `make clean` / `make distclean` | remove the build / also the lifted code |
