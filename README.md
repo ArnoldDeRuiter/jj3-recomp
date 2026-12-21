@@ -27,6 +27,7 @@ The same is done for [the first game](https://github.com/ArnoldDeRuiter/jj1-reco
 | Comparison with the original in Wine | first level start: 78% of pixels identical, 98% within 8 levels; the rest moves |
 | Other targets (Raspberry Pi, Windows, macOS, webOS, Switch, browser) | not yet |
 
+What is left, and the fixes planned as switchable options, is in [docs/TODO.md](docs/TODO.md).
 The findings that started it are in [docs/census.md](docs/census.md), and what the runtime does differently from the
 other games in [docs/decisions.md](docs/decisions.md).
 
