@@ -23,8 +23,8 @@ The same is done for [the first game](https://github.com/ArnoldDeRuiter/jj1-reco
 | Menu sounds | yes |
 | Music | yes: the patch ships it at volume 0, so the first start raises it to 160 in your save folder |
 | Starting a game | yes: the first level loads; playing it is untested |
-| Graphics | Unreal's software renderer; not all of it is right yet |
-| Comparison with the original in Wine | not yet |
+| Graphics | Unreal's software renderer, as the original takes it without Direct3D |
+| Comparison with the original in Wine | first level start: 78% of pixels identical, 98% within 8 levels; the rest moves |
 | Other targets (Raspberry Pi, Windows, macOS, webOS, Switch, browser) | not yet |
 
 The findings that started it are in [docs/census.md](docs/census.md), and what the runtime does differently from the
