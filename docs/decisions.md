@@ -6,7 +6,7 @@ Jazz3d.exe and the twelve DLLs it loads are lifted one by one (`tools/lift.py`) 
 
 ## 2. Warnings the generated code may have
 
-The generated code builds with `-Werror`, minus four warnings that come from how drive32 writes C, not from lift bugs: unused labels and variables (labels every body gets), a set-but-unused FPU compare flag, and infinite recursion (Core's 0x1016A840 really calls itself).
+The generated code builds with `-Werror`, minus four warnings that come from how drive32 writes C, not from lift bugs: unused labels and variables (labels every body gets), a set-but-unused FPU compare flag, and infinite recursion (Core's 0x1016A840 really calls itself); with clang (macOS) also a register assigned to itself, as `mov eax, eax` lifts.
 
 ## 3. Exceptions
 
