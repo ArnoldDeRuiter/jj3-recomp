@@ -76,3 +76,13 @@ Fifteen minutes of random keys in jvillage (three seeds) found two faults that s
 - **The host stack.** A tail jump between two pieces of a split function is `RECOMP_ITAIL` followed by `return`. pcrecomp's gcc form is "call, then reload the registers", which is no tail call, and the lifted code is built at `-O1`, which leaves gcc's tail calls out. So a loop that runs across pieces grew the host stack each time round; after a few minutes of play one in Engine passed the main thread's 8 MB (16 MB was measured with the limit raised). machine.h now returns straight after the call (the registers are already stored), and the lifted code gets `-foptimize-sibling-calls`, so gcc makes these 32,000 calls jumps. Pictures and sound are unchanged to the byte.
 - **More than 1024 reservations.** pcrecomp's `VirtualAlloc` keeps 1024 reservations; past that it hands out the block without recording it, and `VirtualFree` of it fails. Unreal asserts on that (`VirtualFree( Ptr, 0, MEM_RELEASE )!=0`) and quits. `runtime/virtual.c` answers `VirtualAlloc`, `VirtualFree` and `VirtualQuery` with a sorted table that grows, under a lock.
 - **Indirect calls.** Every indirect call goes through `recomp_lookup_manual` (runtime/seh.c), first for a catch's continuation and then a binary search of the 52,000-entry dispatch table, which took up to 45% of the time. The table never changes, so its answers are kept in a direct-mapped cache after the continuation check (pcrecomp's own cache would sit in front of that check). An idle minute in jvillage runs about 40% faster, with the same pictures.
+
+## 14. Why a level slows down
+
+Frames in jvillage cost more the longer the level runs, even when the player stands still. The game does this itself: `JazzWaterZone` spawns a `JazzWaterSplash` each time a pawn enters the water, and that actor spawns its droplets but never destroys itself and has a `LifeSpan` of 0, which means forever. Every one left behind is ticked in each frame and searched whenever any actor is destroyed.
+
+- Recompiled, 640x480: 492 splashes after 10 game seconds, 3,509 after 50.
+- The original in Wine, read from its memory: 2,108 after 10 seconds, 17,101 after 80. It piles up faster there, on the real clock.
+- With `LifeSpan` set to 1 second in the class's defaults, for a trial, the level stayed at about 640 actors, and 10 game seconds took 16.3, 17.1 and 16.8 s of processor time in a row, against 15.9, 18.2 and 19.5 s without it.
+
+The behaviour is the original's, so it stays as it is until it can be a switch in the fixes menu (docs/TODO.md).
