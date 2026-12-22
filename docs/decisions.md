@@ -86,3 +86,13 @@ Frames in jvillage cost more the longer the level runs, even when the player sta
 - With `LifeSpan` set to 1 second in the class's defaults, for a trial, the level stayed at about 640 actors, and 10 game seconds took 16.3, 17.1 and 16.8 s of processor time in a row, against 15.9, 18.2 and 19.5 s without it.
 
 The behaviour is the original's, so it stays the default. `--fix-splashes` (`make jj3-fix-splashes`) corrects it: once a second `runtime/fixes.c` looks the class up in Unreal's object table and gives its defaults a `LifeSpan` of 1 second, and the same to splashes already there, as in a saved game. It looks again each time because a level change can throw the class away and load it anew.
+
+## 15. Mouse look
+
+`JAZZ3D.ini` has `UseDirectInput=False`, so the game reads the mouse from window messages: WinDrv captures it, takes each `WM_MOUSEMOVE` as a distance from the window's centre and puts the cursor back there. It captures only while `GetFocus` is its own window, and it gets there with `SetActiveWindow`. Windows gives an activated window the keyboard focus; pcrecomp's answer only marks it active, so the capture was refused and the view never turned. `runtime/mouse.c` answers four calls instead:
+
+- `SetActiveWindow` and `SetForegroundWindow` give the window the focus too.
+- `ClipCursor` with a rectangle means the game has the mouse, and 0 that it let go (Esc opens the menu). While it has it and the window has the desktop's focus, SDL reports movement alone, so the view turns past the screen's edge and no pointer has to be moved on Wayland. pcrecomp has such a mode too, but not with an OpenGL window.
+- `SetCursorPos` only notes the new place while SDL reports movement.
+
+WinDrv adds up every waiting move, each from the centre. Windows merges waiting moves into one and pcrecomp does not, so the next move is held until the game has put the cursor back (or for a tenth of a second).

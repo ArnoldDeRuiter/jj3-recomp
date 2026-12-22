@@ -104,7 +104,7 @@ const win32hle_shim windows_shims[] = { SHIM(ExcludeClipRect), SHIM(ExtTextOutA)
 /* A thread of the game's own that waits for messages must not draw: an OpenGL context belongs to the window's thread. */
 pthread_t g_window_thread;
 static void (*g_gdi_shown)(void);
-static void pump(void) { if (pthread_equal(pthread_self(), g_window_thread)) hle_screen_pump(); }
+static void pump(void) { if (pthread_equal(pthread_self(), g_window_thread)) hle_screen_pump(), mouse_pump(); }
 static void gdi_shown(void)
 {
     if (!pthread_equal(pthread_self(), g_window_thread) || !g_gdi_shown) return;

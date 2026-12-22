@@ -99,6 +99,11 @@ void script_frame(void);                     /* a flip: take the pictures that w
 /* fixes.c */
 void fixes_frame(void);                     /* once a frame: the corrections that were asked for */
 
+/* mouse.c */
+void mouse_move(int dx, int dy);
+void mouse_pump(void);                      /* after the window's events, on its thread */
+extern const win32hle_shim mouse_shims[];
+
 /* seh.c */
 extern const win32hle_shim seh_shims[];
 

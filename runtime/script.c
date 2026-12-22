@@ -107,11 +107,8 @@ void script_run(void)
         else if (e->kind == POKE) memcpy(hle_ptr(e->value), e->data, (size_t)e->bytes);
         else if (e->kind == END) machine_exit(0);
         else if (e->kind == MOUSE) {
-            int x, y;
             over_window();
-            hle_input_motion((int16_t)(e->value & 0xFFFFu), (int16_t)(e->value >> 16));
-            hle_input_position(&x, &y);
-            hle_input_mouse(0x200u, x, y);                                       /* WM_MOUSEMOVE */
+            mouse_move((int16_t)(e->value & 0xFFFFu), (int16_t)(e->value >> 16));
         } else if (e->kind == BUTTON) { int x, y; over_window(); hle_input_position(&x, &y); hle_input_mouse(e->value, x, y); }
         else if (memcmp(hle_ptr(e->value), e->data, (size_t)e->bytes)) {
             if (g_now - (e->at + g_shift) > WAIT_LIMIT_US) { fprintf(stderr, "script: waited a minute for %08X\n", e->value); machine_exit(3); }

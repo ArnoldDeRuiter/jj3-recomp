@@ -179,6 +179,7 @@ int main(int argc, char **argv)
     win32hle_register(unicode_shims);
     win32hle_register(clock_shims);
     win32hle_register(sound_shims);
+    win32hle_register(mouse_shims);
     win32hle_register(windows_shims);
     win32hle_register(gdi_shims);
     recomp_host_init();

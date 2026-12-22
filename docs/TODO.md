@@ -21,7 +21,8 @@ Bug fixes and changes on top of the original go in a menu where each one can be 
 ## Still open
 
 - [x] Playing a level: walking, jumping, turning and strafing in jvillage (scripted, 15 s).
-- [ ] **The mouse.** Scripts can move it and click (`mouse=DX/DY`, `lmb`, `rmb`), and the clicks reach the game's window, but in a window WinDrv never captures the mouse (no `SetCapture`, `ClipCursor` or `GetCursorPos` ever), so scripted moves do not turn the view. Captain to try mouse look live; then find what WinDrv waits for before it captures.
+- [x] **The mouse** turns the view, in the software and OpenGL renderers (decisions §15). Checked with X11 pointer events on a virtual display; Captain to try it on a real desktop.
+- [ ] **A window bigger than the screen** stops the game at start on X11 (`BadValue` from XFIXES): pcrecomp keeps the mouse inside the picture, whose edge is then off the screen.
 - [ ] A whole level played through. Fifteen minutes of random keys (three seeds) now run without a fault (decisions §13).
 - [x] **Frames get slower the longer a level runs**, even standing still: the original's own bug, a splash actor that is never destroyed (decisions §14). The correction is in the list of the fixes menu.
 - [x] Other targets: Raspberry Pi, Windows, webOS and the browser give the same pictures and sound as Ubuntu (`make targets`, decisions §12).
