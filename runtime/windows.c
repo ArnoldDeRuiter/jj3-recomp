@@ -109,7 +109,7 @@ static void gdi_shown(void)
 {
     if (!pthread_equal(pthread_self(), g_window_thread) || !g_gdi_shown) return;
     const int frame = !hle_dd_flipping();                /* a game that draws with GDI: each blit to its window is a frame */
-    if (frame) clock_flip();
+    if (frame) clock_flip(), fixes_frame();
     g_gdi_shown();
     if (frame) script_frame();
 }

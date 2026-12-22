@@ -31,6 +31,7 @@ static void usage(void)
                     "  --verbose      say more on the terminal\n"
                     "  --trace        name every Windows call\n"
                     "  --opengl       draw with Unreal's OpenGL renderer on the graphics card, not its software one\n"
+                    "  --fix-splashes water splashes go away after a second; the original keeps them all and gets slower\n"
                     "  --args TEXT    the game's own command line, such as a map: --args jvillage.unr\n", PROGRAM_ID);
     exit(2);
 }
@@ -125,7 +126,7 @@ int main(int argc, char **argv)
         static const struct { const char *name; const char **to; } texts[] = { { "--game", &g_config.game_dir }, { "--save", &g_config.save_dir },
                 { "--script", &g_config.script }, { "--shots", &g_config.shot_dir }, { "--audio", &g_config.audio_out }, { "--date", &g_config.date }, { "--time", &g_config.time_of_day }, { "--args", &g_game_args } };
         static const struct { const char *name; int *to, value; } flags[] = { { "--headless", &g_config.window, 0 },
-                { "--fullscreen", &g_config.fullscreen, 1 }, { "--verbose", &g_config.verbose, 1 }, { "--realtime", &g_config.realtime, 1 }, { "--trace", &win32hle_trace, 1 }, { "--opengl", &g_config.opengl, 1 } };
+                { "--fullscreen", &g_config.fullscreen, 1 }, { "--verbose", &g_config.verbose, 1 }, { "--realtime", &g_config.realtime, 1 }, { "--trace", &win32hle_trace, 1 }, { "--opengl", &g_config.opengl, 1 }, { "--fix-splashes", &g_config.fix_splashes, 1 } };
         unsigned k = 0;
         while (k < sizeof texts / sizeof *texts && strcmp(a, texts[k].name)) k++;
         if (k < sizeof texts / sizeof *texts) { if (++i == argc) usage(); *texts[k].to = argv[i]; continue; }

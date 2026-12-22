@@ -52,6 +52,7 @@ start right away. A `local.mk` with `GAME = /path/to/your/jj3` saves typing it.
 | `make jj3` | lift once, build, play |
 | `make jj3 ARGS=--fullscreen` | the same, full screen |
 | `make jj3-opengl` | drawn with OpenGL on the graphics card instead of the software renderer |
+| `make jj3-fix-splashes` | water splashes go away after a second; the original keeps them all, so a level gets slower the longer it runs (add `ARGS=--opengl` for OpenGL too) |
 | `make jj3 TARGET=NAME` | build for `raspberrypi`, `windows`, `macos`, `switch`, `webos` or `wasm` (the browser), packaged in `build-jj3/NAME/package/` |
 | `make targets` | build every target and compare each one that runs here with Ubuntu |
 | `make decompile` | lift again |

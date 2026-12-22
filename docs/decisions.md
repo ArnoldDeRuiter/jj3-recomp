@@ -85,4 +85,4 @@ Frames in jvillage cost more the longer the level runs, even when the player sta
 - The original in Wine, read from its memory: 2,108 after 10 seconds, 17,101 after 80. It piles up faster there, on the real clock.
 - With `LifeSpan` set to 1 second in the class's defaults, for a trial, the level stayed at about 640 actors, and 10 game seconds took 16.3, 17.1 and 16.8 s of processor time in a row, against 15.9, 18.2 and 19.5 s without it.
 
-The behaviour is the original's, so it stays as it is until it can be a switch in the fixes menu (docs/TODO.md).
+The behaviour is the original's, so it stays the default. `--fix-splashes` (`make jj3-fix-splashes`) corrects it: once a second `runtime/fixes.c` looks the class up in Unreal's object table and gives its defaults a `LifeSpan` of 1 second, and the same to splashes already there, as in a saved game. It looks again each time because a level change can throw the class away and load it anew.

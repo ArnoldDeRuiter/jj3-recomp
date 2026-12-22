@@ -170,6 +170,7 @@ static void o_SwapBuffers(void)               /* (dc): a frame */
     SDL_Window *window = hle_screen_sdl_window();
     if (!g_gl_current || !window || !pthread_equal(pthread_self(), g_window_thread)) RET(1, 1);
     clock_flip();
+    fixes_frame();
     script_frame();                            /* pictures read the framebuffer, before it is shown */
     int dw, dh;
     SDL_GL_GetDrawableSize(window, &dw, &dh);

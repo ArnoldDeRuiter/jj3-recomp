@@ -63,7 +63,7 @@ typedef double __attribute__((aligned(1), may_alias)) machine_double;
 
 typedef struct {
     const char *game_dir, *save_dir, *script, *shot_dir, *audio_out, *date, *time_of_day;
-    int window, fullscreen, verbose, realtime, opengl;
+    int window, fullscreen, verbose, realtime, opengl, fix_splashes;
 } Config;
 extern Config g_config;
 
@@ -95,6 +95,9 @@ extern const win32hle_shim sound_shims[];
 void script_init(void);
 void script_run(void);
 void script_frame(void);                     /* a flip: take the pictures that were asked for */
+
+/* fixes.c */
+void fixes_frame(void);                     /* once a frame: the corrections that were asked for */
 
 /* seh.c */
 extern const win32hle_shim seh_shims[];
