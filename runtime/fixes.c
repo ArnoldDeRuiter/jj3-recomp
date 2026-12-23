@@ -94,8 +94,8 @@ const Fix fixes[] = {
       "; Turn this off if you want no music: with it on, a volume of 0 lasts until the next start.\n" },
     { "WaterSplashes", &g_config.fix_splashes, 0, 0, "Short water splashes", { "Splashes go away after a second. Without", "this a level gets slower and slower." },
       "; Water splashes go away after a second. The original keeps every one, so a level gets slower the longer it runs.\n" },
-    { "OpenGL", &g_config.opengl, 0, 1, "OpenGL", { "Draw with the graphics card: smoother and", "faster. Ubuntu and Windows only." },
-      "; Draw with the graphics card: smoother and faster. Ubuntu and Windows only.\n" },
+    { "OpenGL", &g_config.opengl, 0, 1, "OpenGL", { "Draw with the graphics card: smoother and", "faster." },
+      "; Draw with the graphics card: smoother and faster.\n" },
     { "OpenGLBrightness", &g_config.fix_brightness, 1, 0, "OpenGL brightness", { "The Brightness setting works with OpenGL.", "Without this OpenGL is darker." },
       "; The Brightness setting in the options works with OpenGL as it does without. The original's OpenGL ignores it and is darker.\n" } };
 enum { SWITCHES = sizeof fixes / sizeof *fixes };

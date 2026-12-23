@@ -1,14 +1,55 @@
 /* opengl32.dll and the GDI calls that go with it, on the host's OpenGL through SDL: used with --opengl. */
 #include "opengl32.h"
 #include "fixes.h"
+#include "gles.h"
 #include "program.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <pthread.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#include <emscripten/html5.h>
+#include <emscripten/threading.h>
+/* The game's thread is a worker that never rests, so its canvas is never shown by itself: each picture goes to the page, which counts them. */
+EM_JS_DEPS(web, "$GL")
+EM_JS(int, web_context, (int w, int h), {
+    Module.jazzGL = new OffscreenCanvas(w, h);
+    const context = Module.jazzGL.getContext('webgl', { alpha: false, antialias: false, depth: false });
+    return context ? GL.registerContext(context, { majorVersion: 1, minorVersion: 0, enableExtensionsByDefault: 1 }) : 0;
+})
+EM_JS(void, web_size, (int w, int h), { const c = Module.jazzGL; if (c.width != w || c.height != h) c.width = w, c.height = h; })
+EM_JS(void, web_show, (uint32_t *shown), {
+    const jazzFrame = Module.jazzGL.transferToImageBitmap();
+    postMessage({ jazzFrame, shown: new Int32Array(wasmMemory.buffer, shown, 1) }, [jazzFrame]);
+})
+static SDL_GLContext web_create(SDL_Window *window)
+{
+    int w, h;
+    SDL_GetWindowSize(window, &w, &h);
+    const int context = web_context(w, h);
+    if (!context) { SDL_SetError("this browser has no WebGL"); return NULL; }
+    emscripten_webgl_make_context_current(context);
+    return (SDL_GLContext)(intptr_t)context;
+}
+static void web_swap(SDL_Window *window)     /* waits for the page to show the last one, but not for a page that is hidden */
+{
+    enum { HIDDEN_MS = 100 };
+    static uint32_t shown = 1;
+    (void)window;
+    emscripten_futex_wait(&shown, 0, HIDDEN_MS);
+    __atomic_store_n(&shown, 0, __ATOMIC_SEQ_CST);
+    web_show(&shown);
+}
+#define SDL_GL_CreateContext web_create
+#define SDL_GL_SwapWindow web_swap
+#define SDL_GL_MakeCurrent(window, context) emscripten_webgl_make_context_current((EMSCRIPTEN_WEBGL_CONTEXT_HANDLE)(intptr_t)(context))
+#define SDL_GL_SetSwapInterval(every) ((void)(every))
+#define SDL_GL_GetDrawableSize SDL_GetWindowSize
+#endif
 
 enum { GL_CONTEXT_HANDLE = 0x00C70001, PFD_SIZE = 40 };
 static SDL_GLContext g_context;
-int g_gl_current;
+int g_gl_current, g_gles;
 static int g_width, g_height;
 static uint8_t *g_frame;
 static void bind_target(void);
@@ -31,6 +72,11 @@ void opengl_init(void)
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8), SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8), SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
+    if (g_gles) {
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2), SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+        SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0), SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);      /* the window only gets the finished picture */
+    }
     hle_screen_gl = 1;
 }
 
@@ -40,6 +86,7 @@ void *gl_proc(int index)
     if (!procs && !(procs = calloc((size_t)gl_count, sizeof *procs))) hle_fatal("no memory");
     if (!procs[index]) {
         if (!g_gl_current) hle_fatal("%s called with no OpenGL context current", gl_names[index]);
+        if (g_gles) hle_fatal("OpenGL ES: %s is not done", gl_names[index]);
         if (!(procs[index] = SDL_GL_GetProcAddress(gl_names[index]))) hle_fatal("the host's OpenGL has no %s", gl_names[index]);
     }
     return procs[index];
@@ -56,7 +103,8 @@ static void s_glGetString(void)               /* (name): kept in guest memory, o
     if (!copies[slot]) {
         const char *from = (const char *)HOST(get_string_t, glGetString)(name);
         char text[1024] = "";
-        if (name == GL_EXTENSIONS) {
+        if (g_gles && name == GL_EXTENSIONS) strcpy(text, "GL_ARB_multitexture");
+        else if (name == GL_EXTENSIONS) {
             for (int i = 0; k_extensions[i]; i++)
                 if (from && strstr(from, k_extensions[i])) strcat(text, k_extensions[i]), strcat(text, " ");
         } else snprintf(text, sizeof text, "%s", from ? from : "");
@@ -142,7 +190,7 @@ static void double_light(int on)
     HOST(env_t, glTexEnvi)(GL_TEXTURE_ENV, GL_RGB_SCALE, on ? 2 : 1);
     HOST(void (APIENTRY *)(GLenum), glActiveTextureARB)(g_unit);
 }
-void opengl_brightness(void) { if (g_gl_current) double_light(g_config.fix_brightness), colour(); }
+void opengl_brightness(void) { if (g_gl_current && !g_gles) double_light(g_config.fix_brightness), colour(); }
 
 static void o_wglCreateContext(void)
 {
@@ -151,7 +199,8 @@ static void o_wglCreateContext(void)
     const int fresh = !g_context;
     if (fresh && !(g_context = SDL_GL_CreateContext(window))) hle_fatal("wglCreateContext: %s", SDL_GetError());
     g_gl_current = 1;
-    if (fresh && g_config.fix_brightness) double_light(1);
+    if (fresh && g_gles) gles_start();
+    else if (fresh && g_config.fix_brightness) double_light(1);
     bind_target();
     SDL_GL_SetSwapInterval(g_config.window && !g_config.script ? 1 : 0);
     if (g_config.verbose) fprintf(stderr, "[opengl] %s, %s\n", HOST(get_string_t, glGetString)(GL_RENDERER), HOST(get_string_t, glGetString)(GL_VERSION));
@@ -196,6 +245,7 @@ static void bind_target(void)
 {
     int w = g_want_w, h = g_want_h;
     if (w <= 0 || h <= 0) game_size(&w, &h);
+    if (g_gles) { gles_target(g_target_w = w, g_target_h = h); return; }
     if (!g_fbo) HOST(gen_t, glGenFramebuffers)(1, &g_fbo), HOST(gen_t, glGenRenderbuffers)(1, &g_colour), HOST(gen_t, glGenRenderbuffers)(1, &g_depth);
     if (w != g_target_w || h != g_target_h) {
         typedef void (APIENTRY *storage_t)(GLenum, GLenum, GLsizei, GLsizei);
@@ -222,7 +272,8 @@ static void s_glViewport(void)                /* (x, y, width, height) */
     if (!g_gl_current) RET(0, 4);
     const int w = (int)A32(2), h = (int)A32(3);
     if (!A32(0) && !A32(1) && w > 0 && h > 0 && (w != g_target_w || h != g_target_h)) g_want_w = w, g_want_h = h, bind_target();
-    HOST(void (APIENTRY *)(GLint, GLint, GLsizei, GLsizei), glViewport)((GLint)A32(0), (GLint)A32(1), w, h);
+    if (g_gles) gles_viewport((int)A32(0), (int)A32(1), w, h);
+    else HOST(void (APIENTRY *)(GLint, GLint, GLsizei, GLsizei), glViewport)((GLint)A32(0), (GLint)A32(1), w, h);
     RET(0, 4);
 }
 static void s_glDrawBuffer(void) { if (g_gl_current) HOST(void (APIENTRY *)(GLenum), glDrawBuffer)(buffer(A32(0))); RET(0, 1); }
@@ -237,6 +288,7 @@ static void draw_menu(void)
     GLint bound, row;
     const unsigned *menu = menu_picture(g_target_w, g_target_h, &w, &h);
     if (!menu) return;
+    if (g_gles) { gles_menu(menu, w, h, (g_target_w - w) / 2, (g_target_h - h) / 2); return; }
     void (APIENTRY *get)(GLenum, GLint *) = HOST(void (APIENTRY *)(GLenum, GLint *), glGetIntegerv);
     get(GL_TEXTURE_BINDING_2D, &bound), get(GL_UNPACK_ROW_LENGTH, &row);
     if (!fbo) HOST(gen_t, glGenFramebuffers)(1, &fbo), HOST(gen_t, glGenTextures)(1, &texture);
@@ -270,6 +322,16 @@ static void o_SwapBuffers(void)               /* (dc): a frame */
     if (h > dh) h = dh, w = dh * sw / (sh ? sh : 1);
     const int x = (dw - w) / 2, y = (dh - h) / 2;
     hle_screen_gl_picture(sw, sh, x, y, w, h);
+    if (g_gles) {
+#ifdef __EMSCRIPTEN__
+        web_size(dw, dh);
+#endif
+        gles_show(dh, x, y, w, h);
+        SDL_GL_SwapWindow(window);
+        bind_target();
+        hle_screen_pump();
+        RET(1, 1);
+    }
     HOST(void (APIENTRY *)(GLenum), glDisable)(GL_SCISSOR_TEST);
     HOST(bind_t, glBindFramebuffer)(GL_READ_FRAMEBUFFER, g_fbo);
     HOST(bind_t, glBindFramebuffer)(GL_DRAW_FRAMEBUFFER, 0);
@@ -287,17 +349,20 @@ static void o_SwapBuffers(void)               /* (dc): a frame */
 /* The framebuffer, read when a picture is asked for. */
 int opengl_frame(const uint8_t **pixels, int *w, int *h, int *pitch)
 {
-    if (!g_gl_current || !g_fbo) return 0;
+    if (!g_gl_current || (!g_fbo && !g_gles)) return 0;
     if (g_target_w != g_width || g_target_h != g_height) {
         free(g_frame);
         if (!(g_frame = malloc((size_t)g_target_w * (size_t)g_target_h * 4))) hle_fatal("no memory for a %dx%d frame", g_target_w, g_target_h);
         g_width = g_target_w, g_height = g_target_h;
     }
     const int row = g_width * 4;
-    HOST(bind_t, glBindFramebuffer)(GL_READ_FRAMEBUFFER, g_fbo);
-    HOST(void (APIENTRY *)(GLenum, GLint), glPixelStorei)(GL_PACK_ALIGNMENT, 4);
-    HOST(void (APIENTRY *)(GLenum), glReadBuffer)(GL_COLOR_ATTACHMENT0);
-    HOST(void (APIENTRY *)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void *), glReadPixels)(0, 0, g_width, g_height, GL_BGRA, GL_UNSIGNED_BYTE, g_frame);
+    if (g_gles) gles_read(g_frame, g_width, g_height);
+    else {
+        HOST(bind_t, glBindFramebuffer)(GL_READ_FRAMEBUFFER, g_fbo);
+        HOST(void (APIENTRY *)(GLenum, GLint), glPixelStorei)(GL_PACK_ALIGNMENT, 4);
+        HOST(void (APIENTRY *)(GLenum), glReadBuffer)(GL_COLOR_ATTACHMENT0);
+        HOST(void (APIENTRY *)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void *), glReadPixels)(0, 0, g_width, g_height, GL_BGRA, GL_UNSIGNED_BYTE, g_frame);
+    }
     uint8_t *line = malloc((size_t)row);
     for (int y = 0; line && y < g_height / 2; y++) {
         memcpy(line, g_frame + y * row, (size_t)row);

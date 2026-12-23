@@ -60,12 +60,25 @@ void sound_end(void)
     g_file = NULL;
 }
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+/* SDL 2.32 opens the sound on the page's thread, then asks the game's own thread, a worker without any, for its rate. */
+static void web_rate(void)
+{
+    const int rate = MAIN_THREAD_EM_ASM_INT({ const c = new AudioContext(); const rate = c.sampleRate; c.close(); return rate; });
+    EM_ASM({ Module['SDL2'] = { 'audioContext': { 'sampleRate': $0 } }; }, rate);
+}
+#else
+static void web_rate(void) { }
+#endif
+
 static void device_open(const SDL_AudioSpec *spec)
 {
     const char *driver = SDL_GetCurrentAudioDriver();
     /* SDL 2.30's PulseAudio driver waits for ever closing a device whose card has stopped, so there it stays open, silent. */
     if (g_device && driver && !strcmp(driver, "pulseaudio")) SDL_ClearQueuedAudio(g_device);
     else if (g_device) SDL_CloseAudioDevice(g_device);
+    web_rate();
     SDL_setenv("PULSE_LATENCY_MSEC", "60", 0);      /* else PipeWire drives the card in steps of 3 ms, which can stop a laptop's speaker */
     if ((!SDL_WasInit(SDL_INIT_AUDIO) && SDL_InitSubSystem(SDL_INIT_AUDIO)) || !(g_device = SDL_OpenAudioDevice(NULL, 0, spec, NULL, 0))) { g_device = 0, fprintf(stderr, "sound: %s\n", SDL_GetError()); return; }
     g_spec = *spec;

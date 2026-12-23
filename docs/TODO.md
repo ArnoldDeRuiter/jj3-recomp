@@ -17,7 +17,8 @@ Bug fixes and changes on top of the original go in a menu where each one can be 
   - [x] **Brightness with OpenGL**: `OpenGLBrightness` in `fixes.ini`, on by default (decisions §11).
   - [x] Windows: `jj3.exe --opengl` works; under Wine with Mesa its pictures are identical to Ubuntu's OpenGL ones (title to jvillage, 6 s). A real Windows graphics driver is untried.
   - [ ] macOS: builds with the same code; untried (Captain's hardware checklist).
-  - [ ] Pi, webOS, Switch, browser: OpenGL ES 2.0 / WebGL through gl4es (MIT), which turns GL 1.x fixed-function drawing into ES 2.0.
+  - [x] Pi, webOS, Switch, browser: OpenGL ES 2.0 / WebGL through `runtime/gles.c`, our own layer instead of gl4es (decisions §17). Pictures checked on Ubuntu, in Chrome and with the Pi build under qemu.
+  - [ ] The TV and Switch builds have it, but no emulator here can draw it; real hardware is untried for all four.
 
 ## Still open
 
@@ -25,6 +26,8 @@ Bug fixes and changes on top of the original go in a menu where each one can be 
 - [x] **The mouse** turns the view, in the software and OpenGL renderers (decisions §15). Checked with X11 pointer events on a virtual display; Captain to try it on a real desktop.
 - [x] **A window bigger than the screen** stopped the game at start on X11 (`BadValue` from XFIXES; decisions §15).
 - [x] **Closing the window** did nothing, nor did a SIGTERM with OpenGL: the close went to a hidden window, and Unreal's shutdown lacked a function (decisions §15).
+- [x] **Live play in the browser** hung the page: only headless runs had worked (decisions §17).
+- [ ] **Options > Advanced ends the game** in every renderer: it opens Unreal's own Windows settings window, whose list fails (`Result!=LB_ERR`, `Window.h` line 2904).
 - [ ] A whole level played through. Fifteen minutes of random keys (three seeds) now run without a fault (decisions §13).
 - [x] **Frames get slower the longer a level runs**, even standing still: the original's own bug, a splash actor that is never destroyed (decisions §14). The correction is in the list of the fixes menu.
 - [x] Other targets: Raspberry Pi, Windows, webOS and the browser give the same pictures and sound as Ubuntu (`make targets`, decisions §12).

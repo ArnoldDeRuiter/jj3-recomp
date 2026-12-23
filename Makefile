@@ -6,7 +6,7 @@ GAME ?= games/jj3
 GEN := gen-jj3
 BUILD := build-jj3/$(TARGET)
 .DEFAULT_GOAL := help
-.PHONY: help jj3 jj3-opengl jj3-fix-splashes decompile build targets clean distclean
+.PHONY: help jj3 jj3-opengl jj3-fix-splashes decompile build targets opengl-test clean distclean
 
 help:
 	@echo "make jj3 [GAME=DIR]      lift your copy into $(GEN)/ once, build $(BUILD)/jj3 and start it"
@@ -15,6 +15,7 @@ help:
 	@echo "make jj3 TARGET=NAME     build for another machine, packaged in build-jj3/NAME/package/:"
 	@echo "                         ubuntu raspberrypi windows macos switch webos wasm"
 	@echo "make targets             build every target and compare each one that runs here with Ubuntu"
+	@echo "make opengl-test         compare OpenGL ES and WebGL with desktop OpenGL (after building ubuntu and wasm)"
 	@echo "make decompile           lift it again"
 	@echo "make build               build only"
 	@echo "make clean | distclean   remove the build | also the lifted code and work/"
@@ -40,6 +41,9 @@ jj3-fix-splashes: build
 targets:
 	for t in ubuntu raspberrypi windows macos switch webos wasm; do $(MAKE) --no-print-directory build TARGET=$$t || exit 1; done
 	python3 tests/test_targets.py "$(GAME)"
+
+opengl-test:
+	python3 tests/test_opengl.py "$(GAME)"
 
 clean:
 	rm -rf build-jj3

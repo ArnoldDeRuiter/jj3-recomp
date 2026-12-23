@@ -25,7 +25,7 @@ The same is done for [the first game](https://github.com/ArnoldDeRuiter/jj1-reco
 | Starting a game | yes: walking, jumping, turning and strafing in the first level work, and the mouse turns the view |
 | Graphics | OpenGL on the graphics card with `make jj3-opengl` (recommended on Ubuntu and Windows), or Unreal's software renderer with `make jj3`; see [Graphics](#graphics) |
 | Comparison with the original in Wine | first level start: 78% of pixels identical, 98% within 8 levels; the rest moves |
-| Other targets | Raspberry Pi, Windows, the webOS TV and the browser play the first level the same as Ubuntu, to the byte (under qemu, Wine and Chrome here); macOS and Switch build, untried. OpenGL works on Ubuntu and Windows |
+| Other targets | Raspberry Pi, Windows, the webOS TV and the browser play the first level the same as Ubuntu, to the byte (under qemu, Wine and Chrome here); macOS and Switch build, untried. OpenGL draws on Ubuntu, Windows (Wine), the Raspberry Pi (qemu) and in Chrome; the TV and Switch builds have it, untried |
 
 What is left, and the fixes planned as switchable options, is in [docs/TODO.md](docs/TODO.md).
 The findings that started it are in [docs/census.md](docs/census.md), and what the runtime does differently from the
@@ -69,7 +69,7 @@ start right away. A `local.mk` with `GAME = /path/to/your/jj3` saves typing it.
 |---|---|---|
 | `MusicVolume=on` | a music volume of 0 starts at 160, and closing the game in a menu no longer saves half the volume; turn it off if you want no music | on |
 | `WaterSplashes=on` | water splashes go away after a second, so a level does not get slower the longer it runs | off |
-| `OpenGL=on` | draws with the graphics card (Ubuntu and Windows only) | off |
+| `OpenGL=on` | draws with the graphics card | off |
 | `OpenGLBrightness=on` | the Brightness option works with OpenGL as it does without | on |
 
 `--no-fixes` starts once without any of them, and without the menu.
@@ -85,13 +85,13 @@ card. It looks and runs better than the software renderer:
 
 - textures are filtered smoothly, with no dither pattern on the sky and walls;
 - the graphics card does the work, so full screen at a high resolution stays smooth;
-- it works on Ubuntu, and in the Windows build.
+- where there is only OpenGL ES 2.0 or WebGL (the Raspberry Pi, the TV, the Switch, the browser) it draws the same
+  picture through a layer of its own. `--opengles` uses that on Ubuntu.
 
 Its drawbacks:
 
 - the picture depends on the graphics card and driver, so it cannot be compared with the original to the pixel;
-- not yet on the Raspberry Pi, the TV, the Switch or in the browser: those only have OpenGL ES, which needs a
-  translation layer (gl4es) first. macOS is untried.
+- on a real Raspberry Pi, TV, Switch or Mac it is untried.
 
 **Software** (`make jj3`) is Unreal's own renderer on the processor, as the original falls back to it without
 Direct3D. It is what every target runs, and the reference for the comparisons with the original and between targets.

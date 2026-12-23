@@ -67,7 +67,7 @@ static recomp_func_t lookup_cached(uint32_t va)
 {
     const uint32_t slot = (va ^ (va >> 16)) & ((1u << 16) - 1);
     if (g_lookup[slot].va == va && g_lookup[slot].fn) return g_lookup[slot].fn;
-    const recomp_func_t fn = recomp_lookup(va);
+    const recomp_func_t replaced = garbage_replaces(va), fn = replaced ? replaced : recomp_lookup(va);
     if (fn) g_lookup[slot].va = va, g_lookup[slot].fn = fn;
     return fn;
 }

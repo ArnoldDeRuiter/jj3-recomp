@@ -1,6 +1,10 @@
 /* Starts a lifted 32-bit Windows game from the player's own copy. */
 #define SDL_MAIN_HANDLED
 #include "machine.h"
+#include "gles.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #include "modules.h"
 #include "host.h"
 #include "program.h"
@@ -31,6 +35,7 @@ static void usage(void)
                     "  --verbose      say more on the terminal\n"
                     "  --trace        name every Windows call\n"
                     "  --opengl       draw with Unreal's OpenGL renderer on the graphics card, not its software one\n"
+                    "  --opengles     the same through OpenGL ES 2.0, as on the Raspberry Pi, the TV, the Switch and in the browser\n"
                     "  --fix-splashes water splashes go away after a second; the original keeps them all and gets slower\n"
                     "                 fixes.ini in the save folder can turn both on for every start, and the music fix off\n"
                     "  --no-fixes     leave fixes.ini alone and correct nothing the other options do not ask for\n"
@@ -55,6 +60,9 @@ _Noreturn void machine_exit(int code)
     sound_end();
     fprintf(stderr, "exit %d at %.3f s\n", code, (double)g_now / 1e6);
     fflush(NULL);
+#ifdef __EMSCRIPTEN__
+    emscripten_force_exit(code);               /* from the game's worker, _exit would leave the page waiting */
+#endif
     _exit(code);
 }
 
@@ -155,7 +163,7 @@ int main(int argc, char **argv)
         static const struct { const char *name; const char **to; } texts[] = { { "--game", &g_config.game_dir }, { "--save", &g_config.save_dir },
                 { "--script", &g_config.script }, { "--shots", &g_config.shot_dir }, { "--audio", &g_config.audio_out }, { "--date", &g_config.date }, { "--time", &g_config.time_of_day }, { "--args", &g_game_args } };
         static const struct { const char *name; int *to, value; } flags[] = { { "--headless", &g_config.window, 0 },
-                { "--fullscreen", &g_config.fullscreen, 1 }, { "--verbose", &g_config.verbose, 1 }, { "--realtime", &g_config.realtime, 1 }, { "--trace", &win32hle_trace, 1 }, { "--opengl", &g_config.opengl, 1 }, { "--fix-splashes", &g_config.fix_splashes, 1 }, { "--no-fixes", &g_config.no_fixes, 1 } };
+                { "--fullscreen", &g_config.fullscreen, 1 }, { "--verbose", &g_config.verbose, 1 }, { "--realtime", &g_config.realtime, 1 }, { "--trace", &win32hle_trace, 1 }, { "--opengl", &g_config.opengl, 1 }, { "--opengles", &g_gles, 1 }, { "--fix-splashes", &g_config.fix_splashes, 1 }, { "--no-fixes", &g_config.no_fixes, 1 } };
         unsigned k = 0;
         while (k < sizeof texts / sizeof *texts && strcmp(a, texts[k].name)) k++;
         if (k < sizeof texts / sizeof *texts) { if (++i == argc) usage(); *texts[k].to = argv[i]; continue; }
@@ -188,9 +196,13 @@ int main(int argc, char **argv)
     hle_set_drive('c', g_config.game_dir);
     hle_set_drive('z', g_config.game_dir);
     hle_set_overlay(g_config.game_dir, g_config.save_dir);
+    g_config.opengl |= g_gles;
     const int asked = g_config.opengl;
     fixes_read();
     if (!g_config.window) g_config.opengl = asked;   /* fixes.ini may ask for OpenGL; --headless has none */
+#ifdef ONLY_GLES
+    g_gles = g_config.opengl;
+#endif
     seed_settings();
     choose_renderer();
     fix_music();
@@ -202,6 +214,7 @@ int main(int argc, char **argv)
     hle_reg_load(registry);                  /* the settings the game keeps in the registry, saved on every change */
     if (g_config.opengl) {
         if (!g_config.window) { fprintf(stderr, "%s: --opengl needs a window, so not --headless\n", PROGRAM_ID); return 2; }
+        if (g_gles) win32hle_register(gles_shims);
         win32hle_register(opengl_shims);
         win32hle_register(gl_shims);
         opengl_init();

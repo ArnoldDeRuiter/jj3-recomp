@@ -26,7 +26,7 @@ class Page:
         # Chrome reads commands from descriptor 3 and answers on 4.
         self.chrome = subprocess.Popen(
             ['sh', '-c', f'exec "$@" 3<&{to_chrome} 4>&{from_chrome}', 'sh', chrome, '--headless=new', '--remote-debugging-pipe', '--no-first-run',
-             '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--window-size=1280,800', '--user-data-dir=' + self.profile, 'about:blank'],
+             '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-unsafe-swiftshader', '--window-size=1280,800', '--user-data-dir=' + self.profile, 'about:blank'],
             pass_fds=(to_chrome, from_chrome), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         os.close(to_chrome)
         os.close(from_chrome)

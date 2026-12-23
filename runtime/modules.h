@@ -28,3 +28,4 @@ uint32_t guest_call(uint32_t va, int nargs, const uint32_t *args);   /* a guest 
 extern const win32hle_shim module_shims[];
 recomp_func_t modules_copied_code(uint32_t va);   /* the lifted template a copy at va holds, its patches taken over; 0 if none */
 #endif
+recomp_func_t garbage_replaces(uint32_t va);     /* garbage.c: what runs instead of the lifted function, or NULL */

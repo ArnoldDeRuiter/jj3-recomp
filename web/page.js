@@ -7,6 +7,27 @@ const say = text => { $('text').textContent = text; };
 const sync = load => new Promise((done, fail) => jazz.FS.syncfs(load, error => error ? fail(error) : done()));
 const hasGame = () => jazz.FS.analyzePath(`${GAME}/${PROGRAM}`).exists;
 
+// With OpenGL the game draws in its worker and sends each picture here; "shown" tells it to send the next.
+let frame = null;
+function show() {
+  $('gl').style.display = 'block';
+  $('gl').getContext('bitmaprenderer').transferFromImageBitmap(frame.jazzFrame);
+  Atomics.store(frame.shown, 0, 1);
+  Atomics.notify(frame.shown, 0);
+  frame = null;
+}
+window.Worker = class extends Worker {
+  constructor(...args) {
+    super(...args);
+    this.addEventListener('message', e => {
+      if (!e.data?.jazzFrame) return;
+      e.stopImmediatePropagation();
+      if (frame) frame.jazzFrame.close(); else requestAnimationFrame(show);
+      frame = e.data;
+    });
+  }
+};
+
 let saving = Promise.resolve();
 const save = () => (saving = saving.then(() => sync(false)).catch(error => console.error(error)));
 
@@ -47,7 +68,7 @@ function start(args) {
 async function ended(code) {
   await save();
   window.jazzExit = code;
-  $('canvas').style.display = 'none';
+  $('canvas').style.display = $('gl').style.display = 'none';
   document.querySelector('main').hidden = false;
   $('play').textContent = 'Play again';
   $('play').onclick = () => location.reload();

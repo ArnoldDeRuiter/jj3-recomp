@@ -113,3 +113,13 @@ Changes to the original are switches in `fixes.ini` in the save folder, one `Nam
 - With `--headless` the file's `OpenGL` is ignored, as there is no window to draw in.
 - F10 opens a menu of the switches (`runtime/menu.c`). It is drawn by the runtime with letters of its own into the game's picture, not with pcrecomp's popup menu, which needs a font on the system and SDL's renderer, so it cannot appear over OpenGL. While it is open the game gets no keys, but it does go on, as stopping it would also stop its sound mixing.
 - The menu changes one word in the file and leaves the rest of it alone. `MusicVolume` and `OpenGL` are read at the start only, so for those it shows what the next start will use. In scripted runs `f10` opens it too, and nothing is written.
+
+## 17. OpenGL ES and WebGL
+
+The Raspberry Pi, the TV, the Switch and the browser surely have only OpenGL ES 2.0 or WebGL, which lack the calls of 1.x. gl4es translates all of those, but OpenGLDrv.dll can call only 40 (each place that uses a function pointer it looked up was listed from its machine code), nearly always with the same arguments. `runtime/gles.c` does those and stops the game by name at anything else.
+
+- Polygons are gathered as triangles and drawn when something they are drawn with changes. One shader does what the game uses: a texture times the colour, times a light map, with an alpha test at one half. Names, selection and clip planes are for the editor's mouse picking and are left out.
+- Unreal saves clearing the depth buffer by giving every second frame the depth range from 1 down to 0.5. WebGL refuses a range that runs backwards, so the range is swapped and the matrix mirrors the depth.
+- `--opengles` uses it on Ubuntu. `make opengl-test` compares it, and WebGL in Chrome, with desktop OpenGL: the mean difference of a picture is under 0.05 and 0.35 of 255. It is not to the byte, as rounding differs.
+- **The browser** ran the game on the page's own thread, so a game with a window hung the page; the tests had only used `--headless`. The game now runs in a worker (`PROXY_TO_PTHREAD`). It never rests there, so a canvas of the worker's own would never be shown: each WebGL picture goes to the page as an ImageBitmap, and the game waits for the page to show it. SDL 2.32 reads the sound's rate from the wrong thread, which `sound.c` corrects.
+- **Garbage collection.** Core marks objects by serializing each one from inside the one that refers to it, thousands of calls deep. Chrome gives a worker about half the stack of a page, which overflowed. `runtime/garbage.c` puts the objects in a list instead, on every target; the pictures and sound did not change.

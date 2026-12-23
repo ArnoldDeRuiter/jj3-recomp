@@ -87,9 +87,12 @@ set_source_files_properties(${layer}/host_lite.c PROPERTIES COMPILE_DEFINITIONS 
 set_source_files_properties(${layer}/ddraw.c PROPERTIES COMPILE_DEFINITIONS nanosleep=clock_vblank_sleep)
 set_source_files_properties(${layer}/screen.c PROPERTIES COMPILE_DEFINITIONS SDL_SetWindowMouseRect=mouse_window_rect)
 
-add_executable(${id} main.c modules.c seh.c unicode.c time.c clock.c sound.c script.c windows.c virtual.c fixes.c menu.c mouse.c opengl32.c opengl32_calls.c $<TARGET_OBJECTS:gen> $<TARGET_OBJECTS:layer>)
+add_executable(${id} main.c modules.c seh.c garbage.c unicode.c time.c clock.c sound.c script.c windows.c virtual.c fixes.c menu.c mouse.c opengl32.c opengl32_calls.c gles.c $<TARGET_OBJECTS:gen> $<TARGET_OBJECTS:layer>)
 target_include_directories(${id} PRIVATE ${headers})
 target_compile_options(${id} PRIVATE -Wall -Wextra -Werror -O2 -fno-strict-aliasing)
+if(JAZZ_TARGET MATCHES "^(raspberrypi|webos|switch|wasm)$")
+  target_compile_definitions(${id} PRIVATE ONLY_GLES=1)             # OpenGL ES 2.0 is all these surely have
+endif()
 add_library(gdi OBJECT gdi.c)
 target_include_directories(gdi PRIVATE ${headers})
 target_link_libraries(gdi PRIVATE ${JAZZ_SDL})
@@ -124,7 +127,7 @@ elseif(JAZZ_TARGET STREQUAL "wasm" AND JAZZ_WASM_NODE)
 elseif(JAZZ_TARGET STREQUAL "wasm")
   # The modules sit at their own addresses in wasm memory: everything of the program's own starts above them (HLE_FIXED_END).
   target_link_options(${id} PRIVATE -sPTHREAD_POOL_SIZE=4 -sINITIAL_MEMORY=768MB -sMAXIMUM_MEMORY=2GB -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8MB -sDEFAULT_PTHREAD_STACK_SIZE=4MB -sGLOBAL_BASE=292552704 -sEXIT_RUNTIME=1
-    -sMODULARIZE=1 -sEXPORT_NAME=createJazz -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,callMain -sINVOKE_RUN=0 -sENVIRONMENT=web,worker -lidbfs.js)
+    -sPROXY_TO_PTHREAD=1 -sMODULARIZE=1 -sEXPORT_NAME=createJazz -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,callMain -sINVOKE_RUN=0 -sENVIRONMENT=web,worker -lidbfs.js)
   set_target_properties(${id} PROPERTIES OUTPUT_NAME jazz)          # the page loads jazz.js
   file(STRINGS ${GEN_DIR}/include/program.h line REGEX "#define PROGRAM_FILE ")
   string(REGEX REPLACE ".*\"(.*)\".*" "\\1" PROGRAM_FILE "${line}")
