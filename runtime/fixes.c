@@ -1,4 +1,4 @@
-/* Corrections of the original's own bugs, each behind its own option and off unless asked for: comparisons run without them. */
+/* Corrections of the original, each with its own switch in the save folder's fixes.ini; scripted runs never read that file. */
 #include "machine.h"
 #include <stdio.h>
 #include <string.h>
@@ -49,4 +49,52 @@ void fixes_frame(void)
     if (!g_config.fix_splashes || g_now < next) return;
     next = g_now + LOOK_EVERY_US;
     fix_splashes();
+}
+
+static const struct { const char *name; int *to, on; const char *about; } switches[] = {
+    { "MusicVolume", &g_config.fix_music, 1,
+      "; Music at volume 0 starts at 160. The patch ships it at 0, and the game can save 0 again by itself.\n"
+      "; Turn this off if you want no music: with it on, a volume of 0 lasts until the next start.\n" },
+    { "WaterSplashes", &g_config.fix_splashes, 0,
+      "; Water splashes go away after a second. The original keeps every one, so a level gets slower the longer it runs.\n" },
+    { "OpenGL", &g_config.opengl, 0,
+      "; Draw with the graphics card: smoother and faster, but darker. Ubuntu and Windows only.\n" } };
+enum { SWITCHES = sizeof switches / sizeof *switches };
+
+static int word_is(const char *a, const char *b)
+{
+    while (*a && *b && (*a | 32) == (*b | 32)) a++, b++;
+    return !*a && !*b;
+}
+
+/* An option on the command line turns a fix on whatever the file says. A switch the file lacks is added to it with its default. */
+void fixes_read(void)
+{
+    char path[1100], line[512], name[64], value[64];
+    int seen[SWITCHES] = { 0 };
+    if (g_config.no_fixes) return;
+    if (g_clock_virtual) { g_config.fix_music = 1; return; }
+    snprintf(path, sizeof path, "%s/fixes.ini", g_config.save_dir);
+    FILE *f = fopen(path, "r");
+    const int fresh = !f;
+    while (f && fgets(line, sizeof line, f)) {
+        if (sscanf(line, " %63[A-Za-z] = %63[A-Za-z0-9]", name, value) != 2) continue;
+        int k = 0;
+        while (k < SWITCHES && !word_is(name, switches[k].name)) k++;
+        if (k == SWITCHES) { fprintf(stderr, "[fix] fixes.ini: there is no fix called %s\n", name); continue; }
+        const int on = word_is(value, "on"), off = word_is(value, "off");
+        if (!on && !off) fprintf(stderr, "[fix] fixes.ini: %s is %s, not on or off; using %s\n", switches[k].name, value, switches[k].on ? "on" : "off");
+        seen[k] = 1;
+        *switches[k].to |= on || (!off && switches[k].on);
+    }
+    if (f) fclose(f);
+    f = NULL;
+    for (int k = 0; k < SWITCHES; k++) {
+        if (seen[k]) continue;
+        *switches[k].to |= switches[k].on;
+        if (!f && !(f = fopen(path, "a"))) { perror(path); return; }
+        if (fresh && !k) fputs("; Changes to the original game, on or off, read at each start.\n", f);
+        fprintf(f, "\n%s%s=%s\n", switches[k].about, switches[k].name, switches[k].on ? "on" : "off");
+    }
+    if (f) fclose(f);
 }

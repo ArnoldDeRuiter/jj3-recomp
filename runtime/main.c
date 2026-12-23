@@ -32,6 +32,8 @@ static void usage(void)
                     "  --trace        name every Windows call\n"
                     "  --opengl       draw with Unreal's OpenGL renderer on the graphics card, not its software one\n"
                     "  --fix-splashes water splashes go away after a second; the original keeps them all and gets slower\n"
+                    "                 fixes.ini in the save folder can turn both on for every start, and the music fix off\n"
+                    "  --no-fixes     leave fixes.ini alone and correct nothing the other options do not ask for\n"
                     "  --args TEXT    the game's own command line, such as a map: --args jvillage.unr\n", PROGRAM_ID);
     exit(2);
 }
@@ -59,32 +61,49 @@ static const char *absolute(const char *path)
     return full;
 }
 
-/* The patch ships JAZZ3D.ini with music at volume 0 (its ReadMe lists the volume not saving): the save folder's first copy gets its default, 160. */
+static void ini_path(char out[1100], const char *folder) { snprintf(out, 1100, "%s/System/JAZZ3D.ini", folder); }
+
+/* The game reads and writes its settings in the save folder, which starts with the copy your game came with. */
 static void seed_settings(void)
 {
-    char from[1100], to[1100], line[4096];
-    snprintf(from, sizeof from, "%s/System/JAZZ3D.ini", g_config.game_dir);
+    char from[1100], to[1100], part[4096];
+    size_t n;
     snprintf(to, sizeof to, "%s/System", g_config.save_dir);
     mkdir(to, 0777);
-    snprintf(to, sizeof to, "%s/System/JAZZ3D.ini", g_config.save_dir);
+    ini_path(from, g_config.game_dir), ini_path(to, g_config.save_dir);
     if (!access(to, F_OK)) return;
     FILE *in = fopen(from, "rb"), *out = in ? fopen(to, "wb") : NULL;
-    int galaxy = 0, raised = 0;
-    while (out && fgets(line, sizeof line, in)) {
-        if (line[0] == '[') galaxy = !strncmp(line, "[Galaxy.GalaxyAudioSubsystem]", 29);
-        if (galaxy && !strncmp(line, "MusicVolume=0", 13) && (line[13] == '\r' || line[13] == '\n')) { fputs(line[13] == '\r' ? "MusicVolume=160\r\n" : "MusicVolume=160\n", out); raised = 1; continue; }
-        fputs(line, out);
-    }
+    while (out && (n = fread(part, 1, sizeof part, in))) fwrite(part, 1, n, out);
     if (in) fclose(in);
     if (out) fclose(out);
-    if (raised) fprintf(stderr, "[note] music volume raised from 0 to 160 in the save folder's JAZZ3D.ini\n");
+}
+
+static int in_section(const char *line, const char *section)
+{
+    const size_t n = strlen(section);
+    return !strncmp(line + 1, section, n) && line[1 + n] == ']';
+}
+
+/* One key of a folder's JAZZ3D.ini; out keeps what it held if there is none. */
+static void ini_get(const char *folder, const char *section, const char *key, char out[256])
+{
+    char path[1100], line[4096];
+    const size_t n = strlen(key);
+    int inside = 0;
+    ini_path(path, folder);
+    FILE *in = fopen(path, "rb");
+    while (in && fgets(line, sizeof line, in)) {
+        if (line[0] == '[') inside = in_section(line, section);
+        if (inside && !strncmp(line, key, n) && line[n] == '=') { line[n + 1 + strcspn(line + n + 1, "\r\n")] = 0; snprintf(out, 256, "%.255s", line + n + 1); break; }
+    }
+    if (in) fclose(in);
 }
 
 /* Sets one key of the save folder's JAZZ3D.ini, in its section, keeping the file's line ends. */
 static void ini_set(const char *section, const char *key, const char *value)
 {
     char path[1100], line[4096];
-    snprintf(path, sizeof path, "%s/System/JAZZ3D.ini", g_config.save_dir);
+    ini_path(path, g_config.save_dir);
     FILE *in = fopen(path, "rb");
     if (!in) return;
     size_t size = 0, room = 1 << 16;
@@ -93,7 +112,7 @@ static void ini_set(const char *section, const char *key, const char *value)
     int inside = 0;
     while (text && fgets(line, sizeof line, in)) {
         char changed[4200];
-        if (line[0] == '[') inside = !strncmp(line + 1, section, strlen(section)) && line[1 + strlen(section)] == ']';
+        if (line[0] == '[') inside = in_section(line, section);
         if (inside && !strncmp(line, key, n) && line[n] == '=') snprintf(changed, sizeof changed, "%s=%s%s", key, value, strchr(line, '\r') ? "\r\n" : "\n");
         const char *out = inside && !strncmp(line, key, n) && line[n] == '=' ? changed : line;
         const size_t len = strlen(out);
@@ -105,16 +124,22 @@ static void ini_set(const char *section, const char *key, const char *value)
     free(text);
 }
 
-/* The renderer the game picks first: OpenGL with --opengl, else what the game's own JAZZ3D.ini names (Direct3D, which falls back to software). */
+/* The renderer the game picks first: OpenGL if asked for, else what the game's own JAZZ3D.ini names (Direct3D, which falls back to software). */
 static void choose_renderer(void)
 {
-    char path[1100], line[4096], device[256] = "D3DDrv.D3DRenderDevice";
-    snprintf(path, sizeof path, "%s/System/JAZZ3D.ini", g_config.game_dir);
-    FILE *in = fopen(path, "rb");
-    while (in && fgets(line, sizeof line, in))
-        if (!strncmp(line, "GameRenderDevice=", 17)) { sscanf(line + 17, "%255[^\r\n]", device); break; }
-    if (in) fclose(in);
+    char device[256] = "D3DDrv.D3DRenderDevice";
+    ini_get(g_config.game_dir, "Engine.Engine", "GameRenderDevice", device);
     ini_set("Engine.Engine", "GameRenderDevice", g_config.opengl ? "OpenGLDrv.OpenGLRenderDevice" : device);
+}
+
+/* The patch ships its music at volume 0, and the game can save 0 again by itself (decisions §9): it starts at Unreal's default instead. */
+static void fix_music(void)
+{
+    char volume[256] = "";
+    ini_get(g_config.save_dir, "Galaxy.GalaxyAudioSubsystem", "MusicVolume", volume);
+    if (!g_config.fix_music || strcmp(volume, "0")) return;
+    ini_set("Galaxy.GalaxyAudioSubsystem", "MusicVolume", "160");
+    fprintf(stderr, "[fix] music volume raised from 0 to 160 in the save folder's JAZZ3D.ini\n");
 }
 
 int main(int argc, char **argv)
@@ -126,7 +151,7 @@ int main(int argc, char **argv)
         static const struct { const char *name; const char **to; } texts[] = { { "--game", &g_config.game_dir }, { "--save", &g_config.save_dir },
                 { "--script", &g_config.script }, { "--shots", &g_config.shot_dir }, { "--audio", &g_config.audio_out }, { "--date", &g_config.date }, { "--time", &g_config.time_of_day }, { "--args", &g_game_args } };
         static const struct { const char *name; int *to, value; } flags[] = { { "--headless", &g_config.window, 0 },
-                { "--fullscreen", &g_config.fullscreen, 1 }, { "--verbose", &g_config.verbose, 1 }, { "--realtime", &g_config.realtime, 1 }, { "--trace", &win32hle_trace, 1 }, { "--opengl", &g_config.opengl, 1 }, { "--fix-splashes", &g_config.fix_splashes, 1 } };
+                { "--fullscreen", &g_config.fullscreen, 1 }, { "--verbose", &g_config.verbose, 1 }, { "--realtime", &g_config.realtime, 1 }, { "--trace", &win32hle_trace, 1 }, { "--opengl", &g_config.opengl, 1 }, { "--fix-splashes", &g_config.fix_splashes, 1 }, { "--no-fixes", &g_config.no_fixes, 1 } };
         unsigned k = 0;
         while (k < sizeof texts / sizeof *texts && strcmp(a, texts[k].name)) k++;
         if (k < sizeof texts / sizeof *texts) { if (++i == argc) usage(); *texts[k].to = argv[i]; continue; }
@@ -159,8 +184,12 @@ int main(int argc, char **argv)
     hle_set_drive('c', g_config.game_dir);
     hle_set_drive('z', g_config.game_dir);
     hle_set_overlay(g_config.game_dir, g_config.save_dir);
+    const int asked = g_config.opengl;
+    fixes_read();
+    if (!g_config.window) g_config.opengl = asked;   /* fixes.ini may ask for OpenGL; --headless has none */
     seed_settings();
     choose_renderer();
+    fix_music();
     /* Unreal leaves Running.ini when a run did not end: next time it asks about safe mode in a dialog nobody can see. */
     char running[1100];
     snprintf(running, sizeof running, "%s/System/Running.ini", g_config.save_dir);

@@ -21,8 +21,8 @@ The same is done for [the first game](https://github.com/ArnoldDeRuiter/jj1-reco
 |---|---|
 | Starts, title screen, menus | yes, on Ubuntu |
 | Menu sounds | yes |
-| Music | yes: the patch ships it at volume 0, so the first start raises it to 160 in your save folder |
-| Starting a game | yes: walking, jumping, turning and strafing in the first level work; the mouse is untested |
+| Music | yes: the patch ships it at volume 0, which starts at 160 in your save folder; see [Fixes](#fixes) |
+| Starting a game | yes: walking, jumping, turning and strafing in the first level work, and the mouse turns the view |
 | Graphics | OpenGL on the graphics card with `make jj3-opengl` (recommended on Ubuntu and Windows), or Unreal's software renderer with `make jj3`; see [Graphics](#graphics) |
 | Comparison with the original in Wine | first level start: 78% of pixels identical, 98% within 8 levels; the rest moves |
 | Other targets | Raspberry Pi, Windows, the webOS TV and the browser play the first level the same as Ubuntu, to the byte (under qemu, Wine and Chrome here); macOS and Switch build, untried. OpenGL works on Ubuntu and Windows |
@@ -59,10 +59,22 @@ start right away. A `local.mk` with `GAME = /path/to/your/jj3` saves typing it.
 | `make build` | build only |
 | `make clean` / `make distclean` | remove the build / also the lifted code |
 
+## Fixes
+
+`fixes.ini` in `~/.local/share/jazz-recompiled/jj3/` switches the changes to the original on or off. The first start writes it.
+
+| Line | Does | Default |
+|---|---|---|
+| `MusicVolume=on` | a music volume of 0 starts at 160; turn it off if you want no music | on |
+| `WaterSplashes=on` | water splashes go away after a second, so a level does not get slower the longer it runs | off |
+| `OpenGL=on` | draws with the graphics card (Ubuntu and Windows only) | off |
+
+`--no-fixes` starts once without any of them.
+
 ## Graphics
 
 JJ3 was made for Direct3D 7, which the runtime does not provide (why: [docs/decisions.md](docs/decisions.md) §10).
-Two of the game's own renderers work instead. You pick one per start; it is stored in the save folder's `JAZZ3D.ini`,
+Two of the game's own renderers work instead. You pick one per start, or for every start in [fixes.ini](#fixes); it is stored in the save folder's `JAZZ3D.ini`,
 never in your copy.
 
 **OpenGL** (`make jj3-opengl`, or `--opengl`) lifts the game's `OpenGLDrv.dll` and hands its drawing to your graphics

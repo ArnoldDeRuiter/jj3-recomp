@@ -37,7 +37,7 @@ Unreal's software renderer draws into a DIB and blits it to its window with GDI.
 
 ## 9. Music volume
 
-The patch's `JAZZ3D.ini` has `MusicVolume=0` (its defaults say 160, and its ReadMe lists the music volume not saving as a known problem), so the original is silent apart from sound effects. On a first start the runtime copies `JAZZ3D.ini` into the save folder, where the game reads and writes it, with only that line raised to 160. The game folder is not changed, and the in-game option still works on the copy.
+The patch's `JAZZ3D.ini` has `MusicVolume=0` (its defaults say 160, and its ReadMe lists the music volume not saving as a known problem), so the original is silent apart from sound effects. The runtime copies `JAZZ3D.ini` into the save folder, where the game reads and writes it, and raises a volume of 0 there to 160 at each start. The game folder is not changed, and the in-game option still works on the copy. It does so at each start, not only the first, because the game's scripts turn the music down now and then and Unreal saves whatever is set when it quits. So a volume of 0 chosen in the menu lasts until the next start; `MusicVolume=off` in `fixes.ini` (§16) keeps the music silent.
 
 ## 10. The software renderer, not Direct3D
 
@@ -96,3 +96,14 @@ The behaviour is the original's, so it stays the default. `--fix-splashes` (`mak
 - `SetCursorPos` only notes the new place while SDL reports movement.
 
 WinDrv adds up every waiting move, each from the centre. Windows merges waiting moves into one and pcrecomp does not, so the next move is held until the game has put the cursor back (or for a tenth of a second).
+
+pcrecomp also keeps the mouse inside the picture with `SDL_SetWindowMouseRect`. On X11, SDL does that with XFixes pointer barriers, and the server refuses one past the screen's edge with `BadValue`, which ends the program: a window bigger than the screen stopped the game as soon as it got the focus. `screen.c` is compiled to call `mouse_window_rect` instead, which sets no rectangle on X11. The window's grab still holds the mouse there, black bars included.
+
+## 16. fixes.ini
+
+Changes to the original are switches in `fixes.ini` in the save folder, one `Name=on` or `Name=off` line each with a comment that says what it changes. The first start writes it, and a switch added later is appended with its default to a file that lacks it.
+
+- On by default: `MusicVolume`, as the game has no music without it. Off: `WaterSplashes` and `OpenGL`.
+- `--fix-splashes` and `--opengl` turn a fix on whatever the file says. `--no-fixes` does not read the file and corrects nothing by itself.
+- Scripted runs neither read nor write the file, so comparisons do not depend on what a player chose. They use the defaults.
+- With `--headless` the file's `OpenGL` is ignored, as there is no window to draw in.
