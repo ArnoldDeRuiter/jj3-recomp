@@ -10,8 +10,11 @@ static uint32_t g_rate, g_block, g_bits, g_channels;
 static uint32_t g_ring, g_ring_bytes;        /* guest address; 0 while nothing plays */
 static uint64_t g_started, g_played;         /* when, and how many bytes since */
 static SDL_AudioDeviceID g_device;
+static SDL_AudioSpec g_spec;                 /* what g_device plays */
 static FILE *g_file;
 static uint64_t g_padded, g_dropped;
+enum { CUSHION = 2, CUSHION_MOST = 8 };
+static uint32_t g_cushion = CUSHION;         /* sound kept waiting at the card, in sixtieths of a second */
 
 void sound_init(void)
 {
@@ -25,10 +28,11 @@ void sound_run(uint64_t now)
     if (!g_ring) return;
     uint64_t want = position(now) - g_played;
     if (want > g_ring_bytes) g_played += want - g_ring_bytes, want = g_ring_bytes;
-    /* Keep between one and six frames queued, so clocks that drift apart never add up. */
+    /* Slow pictures need more sound waiting; what the queue may hold is limited, so clocks that drift apart never add up. */
     const uint32_t frame = g_rate / 60u * g_block;
     const uint32_t queued = g_device ? SDL_GetQueuedAudioSize(g_device) : 0;
-    if (g_device && want && !queued) for (int i = 0; i < 2; i++) {
+    if (g_device && want && !queued && g_played && want < 10 * frame && g_cushion < CUSHION_MOST) g_cushion++;
+    if (g_device && want && !queued) for (uint32_t i = 0; i < g_cushion; i++) {
         static const uint8_t silence[8192];
         SDL_QueueAudio(g_device, silence, g_bits == 8 ? 0 : frame < sizeof silence ? frame : sizeof silence);
         g_padded += frame;
@@ -36,7 +40,7 @@ void sound_run(uint64_t now)
     while (want) {
         const uint32_t at = (uint32_t)(g_played % g_ring_bytes), n = want < g_ring_bytes - at ? (uint32_t)want : g_ring_bytes - at;
         const void *bytes = hle_ptr(g_ring + at);
-        if (g_device && queued < 6 * frame) SDL_QueueAudio(g_device, bytes, n); else if (g_device) g_dropped += n;
+        if (g_device && queued < (g_cushion + 4) * frame) SDL_QueueAudio(g_device, bytes, n); else if (g_device) g_dropped += n;
         if (g_file && fwrite(bytes, 1, n, g_file) != n) { perror(g_config.audio_out); exit(1); }
         g_played += n, want -= n;
     }
@@ -56,6 +60,18 @@ void sound_end(void)
     g_file = NULL;
 }
 
+static void device_open(const SDL_AudioSpec *spec)
+{
+    const char *driver = SDL_GetCurrentAudioDriver();
+    /* SDL 2.30's PulseAudio driver waits for ever closing a device whose card has stopped, so there it stays open, silent. */
+    if (g_device && driver && !strcmp(driver, "pulseaudio")) SDL_ClearQueuedAudio(g_device);
+    else if (g_device) SDL_CloseAudioDevice(g_device);
+    SDL_setenv("PULSE_LATENCY_MSEC", "60", 0);      /* else PipeWire drives the card in steps of 3 ms, which can stop a laptop's speaker */
+    if ((!SDL_WasInit(SDL_INIT_AUDIO) && SDL_InitSubSystem(SDL_INIT_AUDIO)) || !(g_device = SDL_OpenAudioDevice(NULL, 0, spec, NULL, 0))) { g_device = 0, fprintf(stderr, "sound: %s\n", SDL_GetError()); return; }
+    g_spec = *spec;
+    SDL_PauseAudioDevice(g_device, 0);
+}
+
 static void s_waveOutOpen(void)              /* (&handle, device, &format, callback, instance, flags) */
 {
     const uint32_t format = A32(2), out = A32(0);
@@ -66,9 +82,7 @@ static void s_waveOutOpen(void)              /* (&handle, device, &format, callb
     g_rate = rate, g_block = block, g_bits = bits, g_channels = channels;
     if (g_config.window) {
         SDL_AudioSpec spec = { .freq = (int)rate, .format = bits == 8 ? AUDIO_U8 : AUDIO_S16LSB, .channels = (uint8_t)channels, .samples = 512 };
-        if (g_device) SDL_CloseAudioDevice(g_device);
-        if (SDL_InitSubSystem(SDL_INIT_AUDIO) || !(g_device = SDL_OpenAudioDevice(NULL, 0, &spec, NULL, 0))) fprintf(stderr, "sound: %s\n", SDL_GetError());
-        else SDL_PauseAudioDevice(g_device, 0);
+        if (!g_device || spec.freq != g_spec.freq || spec.format != g_spec.format || spec.channels != g_spec.channels) device_open(&spec);
     }
     if (g_config.verbose) fprintf(stderr, "sound: %u Hz, %u bits, %u channels\n", rate, bits, channels);
     if (out) MEM32(out) = HANDLE;
@@ -80,7 +94,7 @@ static void s_waveOutWrite(void)             /* (handle, &header, size) */
 {
     const uint32_t header = A32(1), flags = MEM32(header + 16);
     if ((flags & WHDR_LOOPS) != WHDR_LOOPS || MEM32(header + 20) != 0xFFFFFFFFu || g_ring) hle_fatal("waveOutWrite: only one endless loop is known");
-    g_ring = MEM32(header), g_ring_bytes = MEM32(header + 4), g_started = g_now, g_played = 0;
+    g_ring = MEM32(header), g_ring_bytes = MEM32(header + 4), g_started = g_now, g_played = 0, g_cushion = CUSHION;
     MEM32(header + 16) = flags | WHDR_INQUEUE;
     if (g_config.verbose) fprintf(stderr, "sound: waveOutWrite at %llu, %u bytes\n", (unsigned long long)g_now, g_ring_bytes);
     RET(0, 3);
