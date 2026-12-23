@@ -83,5 +83,14 @@ void mouse_pump(void)
     g_dx = g_dy = 0, g_moved_at = SDL_GetTicks() | 1u;
 }
 
+/* pcrecomp's screen.c calls this for SDL's. On X11 SDL fences the rectangle with XFixes barriers, and one past the screen's edge ends the program: there the window's grab alone holds the mouse. */
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+int mouse_window_rect(SDL_Window *window, const SDL_Rect *rect)
+{
+    const char *driver = SDL_GetCurrentVideoDriver();
+    return SDL_SetWindowMouseRect(window, driver && !strcmp(driver, "x11") ? NULL : rect);
+}
+#endif
+
 const win32hle_shim mouse_shims[] = { { "SetActiveWindow", m_SetActiveWindow }, { "SetForegroundWindow", m_SetForegroundWindow },
         { "ClipCursor", m_ClipCursor }, { "SetCursorPos", m_SetCursorPos }, { NULL, NULL } };
