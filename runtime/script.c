@@ -1,5 +1,6 @@
 /* Keys, pictures and waits at set times, in the syntax docs/scripts.md describes; addresses here are whole 32-bit ones. */
 #include "machine.h"
+#include "fixes.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -101,7 +102,8 @@ void script_run(void)
 {
     for (; g_next < g_count && g_events[g_next].at + g_shift <= g_now; g_next++) {
         const Event *e = &g_events[g_next];
-        if (e->kind <= PRESS) hle_input_key(e->kind == PRESS, keys[e->value].vk, (uint32_t)keys[e->value].scan & 0x7Fu);
+        if (e->kind <= PRESS && !g_config.no_fixes && menu_key(keys[e->value].vk, e->kind == PRESS)) continue;
+        else if (e->kind <= PRESS) hle_input_key(e->kind == PRESS, keys[e->value].vk, (uint32_t)keys[e->value].scan & 0x7Fu);
         else if (e->kind == SHOT) g_shots++;
         else if (e->kind == FILM) g_film_until = g_now + e->value * 1000ull;
         else if (e->kind == POKE) memcpy(hle_ptr(e->value), e->data, (size_t)e->bytes);

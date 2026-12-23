@@ -5,7 +5,7 @@
 Bug fixes and changes on top of the original go in a menu where each one can be switched on or off, and every one is off when comparing with the original. Each fix is separate, says what it changes and why, and never touches the game folder.
 
 - [x] A settings file: `fixes.ini` in the save folder (decisions §16), with the music volume, the water splashes and OpenGL.
-- [ ] A menu on a key in the game that changes the same file.
+- [x] A menu on a key in the game that changes the same file: F10 (decisions §16). It needs a keyboard, so not yet with a TV remote or a Switch controller.
 - [x] **Music volume.** The patch ships `JAZZ3D.ini` with `MusicVolume=0` and its ReadMe lists the volume not saving. `MusicVolume=on` in `fixes.ini`, the default, starts a volume of 0 at 160 (decisions §9).
   - [x] Why the volume does not save: a menu halves it on disk, and a game that ends there keeps the half (decisions §9). Corrected when the window closes.
 - [x] **Water splashes that never go away.** `JazzWaterSplash` has no life span, so jvillage slows down by the minute (decisions §14). `WaterSplashes=on` in `fixes.ini` or `--fix-splashes` corrects it.

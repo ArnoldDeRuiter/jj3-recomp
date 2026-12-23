@@ -1,5 +1,6 @@
 /* Corrections of the original, each with its own switch in the save folder's fixes.ini; scripted runs never read that file. */
 #include "machine.h"
+#include "fixes.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -19,15 +20,16 @@ static int is_named(uint32_t object, const char *name)
     }
 }
 
-static int live_forever(uint32_t actor)
+static int change_life(uint32_t actor, float from, float to)
 {
-    if (MEMF(actor + ACTOR_LIFE_SPAN) != 0.0f) return 0;
-    MEMF(actor + ACTOR_LIFE_SPAN) = SPLASH_SECONDS;
+    if (MEMF(actor + ACTOR_LIFE_SPAN) != from) return 0;
+    MEMF(actor + ACTOR_LIFE_SPAN) = to;
     return 1;
 }
 
-/* JazzWaterSplash never destroys itself (decisions §14): its class gets a life span, and so do splashes already there, as in a saved game. */
-static void fix_splashes(void)
+/* JazzWaterSplash never destroys itself (decisions §14): its class gets a life span, and so do splashes already there, as in a saved game.
+   Switched off again, only new splashes are the original's. */
+static void fix_splashes(int on)
 {
     const uint32_t objects = MEM32(OBJECTS), count = MEM32(OBJECTS + 4);
     uint32_t splash = 0;
@@ -36,10 +38,11 @@ static void fix_splashes(void)
         if (class && is_named(o, "JazzWaterSplash") && is_named(class, "Class")) splash = o;
     }
     if (!splash || MEM32(splash + CLASS_DEFAULTS + 4) < ACTOR_LIFE_SPAN + 4) return;
-    if (live_forever(MEM32(splash + CLASS_DEFAULTS)) && g_config.verbose) fprintf(stderr, "[fix] water splashes now last %g s\n", (double)SPLASH_SECONDS);
+    if (!on) { change_life(MEM32(splash + CLASS_DEFAULTS), SPLASH_SECONDS, 0.0f); return; }
+    if (change_life(MEM32(splash + CLASS_DEFAULTS), 0.0f, SPLASH_SECONDS) && g_config.verbose) fprintf(stderr, "[fix] water splashes now last %g s\n", (double)SPLASH_SECONDS);
     for (uint32_t i = 0; i < count; i++) {
         const uint32_t o = MEM32(objects + 4 * i);
-        if (o && MEM32(o + OBJECT_CLASS) == splash) live_forever(o);
+        if (o && MEM32(o + OBJECT_CLASS) == splash) change_life(o, 0.0f, SPLASH_SECONDS);
     }
 }
 
@@ -47,9 +50,10 @@ static void fix_splashes(void)
 void fixes_frame(void)
 {
     static uint64_t next;
-    if (!g_config.fix_splashes || g_now < next) return;
-    next = g_now + LOOK_EVERY_US;
-    fix_splashes();
+    static int was_on;
+    if (g_config.fix_splashes == was_on && (!was_on || g_now < next)) return;
+    next = g_now + LOOK_EVERY_US, was_on = g_config.fix_splashes;
+    fix_splashes(was_on);
 }
 
 /* SoftDrv multiplies lit surfaces by this for the Brightness setting, measured at eleven settings (decisions §11). */
@@ -84,22 +88,65 @@ int fixes_paused_volume(void)
     return volume >= 1.0f && volume <= 255.0f ? (int)volume : -1;
 }
 
-static const struct { const char *name; int *to, on; const char *about; } switches[] = {
-    { "MusicVolume", &g_config.fix_music, 1,
+const Fix fixes[] = {
+    { "MusicVolume", &g_config.fix_music, 1, 1, "Music volume", { "Music at volume 0 starts at 160.", "Turn this off if you want no music." },
       "; Music at volume 0 starts at 160. The patch ships it at 0, and the game can save 0 again by itself.\n"
       "; Turn this off if you want no music: with it on, a volume of 0 lasts until the next start.\n" },
-    { "WaterSplashes", &g_config.fix_splashes, 0,
+    { "WaterSplashes", &g_config.fix_splashes, 0, 0, "Short water splashes", { "Splashes go away after a second. Without", "this a level gets slower and slower." },
       "; Water splashes go away after a second. The original keeps every one, so a level gets slower the longer it runs.\n" },
-    { "OpenGL", &g_config.opengl, 0,
+    { "OpenGL", &g_config.opengl, 0, 1, "OpenGL", { "Draw with the graphics card: smoother and", "faster. Ubuntu and Windows only." },
       "; Draw with the graphics card: smoother and faster. Ubuntu and Windows only.\n" },
-    { "OpenGLBrightness", &g_config.fix_brightness, 1,
+    { "OpenGLBrightness", &g_config.fix_brightness, 1, 0, "OpenGL brightness", { "The Brightness setting works with OpenGL.", "Without this OpenGL is darker." },
       "; The Brightness setting in the options works with OpenGL as it does without. The original's OpenGL ignores it and is darker.\n" } };
-enum { SWITCHES = sizeof switches / sizeof *switches };
+enum { SWITCHES = sizeof fixes / sizeof *fixes };
+const int fixes_count = SWITCHES;
+static int g_next_start[SWITCHES];             /* what fixes.ini says, for the switches read only at the start */
+
+int fix_is_on(int k) { return fixes[k].restart ? g_next_start[k] : *fixes[k].to; }
+
+static void ini_path(char *path, size_t size) { snprintf(path, size, "%s/fixes.ini", g_config.save_dir); }
 
 static int word_is(const char *a, const char *b)
 {
     while (*a && *b && (*a | 32) == (*b | 32)) a++, b++;
     return !*a && !*b;
+}
+
+/* Changes the word after "Name=" on every line of that name, and nothing else in the file. */
+static void ini_write(const Fix *fix, int on)
+{
+    char path[1100], text[16384], name[64], value[64];
+    ini_path(path, sizeof path);
+    FILE *f = fopen(path, "rb");
+    const size_t size = f ? fread(text, 1, sizeof text - 1, f) : 0;
+    const int whole = f && feof(f);
+    if (f) fclose(f);
+    if (!whole) { fprintf(stderr, "[fix] %s cannot be read: %s is changed for this run only\n", path, fix->name); return; }
+    text[size] = 0;
+    if (!(f = fopen(path, "wb"))) { perror(path); return; }
+    int found = 0;
+    for (const char *line = text; *line;) {
+        const size_t all = strcspn(line, "\n") + (strchr(line, '\n') != NULL);
+        const size_t lead = strspn(line, " \t");
+        int from = 0, to = 0;
+        const int words = sscanf(line + lead, "%63[A-Za-z] = %n%63[A-Za-z0-9]%n", name, &from, value, &to);
+        if (words == 2 && lead + (size_t)to <= all && word_is(name, fix->name)) {
+            fwrite(line, 1, lead + (size_t)from, f), fputs(on ? "on" : "off", f), fwrite(line + lead + to, 1, all - lead - (size_t)to, f);
+            found = 1;
+        } else fwrite(line, 1, all, f);
+        line += all;
+    }
+    if (!found) fprintf(f, "\n%s%s=%s\n", fix->about, fix->name, on ? "on" : "off");
+    if (fclose(f)) perror(path);
+}
+
+void fix_switch(int k)
+{
+    const int on = !fix_is_on(k);
+    if (fixes[k].restart) g_next_start[k] = on; else *fixes[k].to = on;
+    if (fixes[k].to == &g_config.fix_brightness) opengl_brightness();
+    if (!g_clock_virtual) ini_write(&fixes[k], on);
+    fprintf(stderr, "[fix] %s is %s%s\n", fixes[k].name, on ? "on" : "off", fixes[k].restart ? " from the next start" : "");
 }
 
 /* An option on the command line turns a fix on whatever the file says. A switch the file lacks is added to it with its default. */
@@ -108,28 +155,30 @@ void fixes_read(void)
     char path[1100], line[512], name[64], value[64];
     int seen[SWITCHES] = { 0 };
     if (g_config.no_fixes) return;
-    if (g_clock_virtual) { g_config.fix_music = g_config.fix_brightness = 1; return; }
-    snprintf(path, sizeof path, "%s/fixes.ini", g_config.save_dir);
+    if (g_clock_virtual) { g_config.fix_music = g_config.fix_brightness = g_next_start[0] = 1; return; }
+    ini_path(path, sizeof path);
     FILE *f = fopen(path, "r");
     const int fresh = !f;
     while (f && fgets(line, sizeof line, f)) {
         if (sscanf(line, " %63[A-Za-z] = %63[A-Za-z0-9]", name, value) != 2) continue;
         int k = 0;
-        while (k < SWITCHES && !word_is(name, switches[k].name)) k++;
+        while (k < SWITCHES && !word_is(name, fixes[k].name)) k++;
         if (k == SWITCHES) { fprintf(stderr, "[fix] fixes.ini: there is no fix called %s\n", name); continue; }
         const int on = word_is(value, "on"), off = word_is(value, "off");
-        if (!on && !off) fprintf(stderr, "[fix] fixes.ini: %s is %s, not on or off; using %s\n", switches[k].name, value, switches[k].on ? "on" : "off");
+        if (!on && !off) fprintf(stderr, "[fix] fixes.ini: %s is %s, not on or off; using %s\n", fixes[k].name, value, fixes[k].on ? "on" : "off");
         seen[k] = 1;
-        *switches[k].to |= on || (!off && switches[k].on);
+        g_next_start[k] |= on || (!off && fixes[k].on);
+        *fixes[k].to |= g_next_start[k];
     }
     if (f) fclose(f);
     f = NULL;
     for (int k = 0; k < SWITCHES; k++) {
         if (seen[k]) continue;
-        *switches[k].to |= switches[k].on;
+        g_next_start[k] = fixes[k].on;
+        *fixes[k].to |= fixes[k].on;
         if (!f && !(f = fopen(path, "a"))) { perror(path); return; }
         if (fresh && !k) fputs("; Changes to the original game, on or off, read at each start.\n", f);
-        fprintf(f, "\n%s%s=%s\n", switches[k].about, switches[k].name, switches[k].on ? "on" : "off");
+        fprintf(f, "\n%s%s=%s\n", fixes[k].about, fixes[k].name, fixes[k].on ? "on" : "off");
     }
     if (f) fclose(f);
 }

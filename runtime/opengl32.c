@@ -1,5 +1,6 @@
 /* opengl32.dll and the GDI calls that go with it, on the host's OpenGL through SDL: used with --opengl. */
 #include "opengl32.h"
+#include "fixes.h"
 #include "program.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -91,7 +92,7 @@ static float g_light = 1, g_colour4[4] = { 1, 1, 1, 1 };
 static void colour(void)
 {
     static void (APIENTRY *set)(GLfloat, GLfloat, GLfloat, GLfloat);
-    const float by = g_lit ? g_light / 2 : 1;
+    const float by = g_lit && g_config.fix_brightness ? g_light / 2 : 1;
     if (!set) set = HOST(void (APIENTRY *)(GLfloat, GLfloat, GLfloat, GLfloat), glColor4f);
     set(g_colour4[0] * by, g_colour4[1] * by, g_colour4[2] * by, g_colour4[3]);
 }
@@ -112,9 +113,9 @@ static void s_glActiveTextureARB(void)
 }
 static void lit(GLenum what, int on)
 {
-    if (!g_config.fix_brightness || what != GL_TEXTURE_2D || g_unit != GL_TEXTURE1 || g_lit == on) return;
+    if (what != GL_TEXTURE_2D || g_unit != GL_TEXTURE1 || g_lit == on) return;
     g_lit = on;
-    colour();
+    if (g_config.fix_brightness) colour();
 }
 static void s_glEnable(void)
 {
@@ -132,15 +133,16 @@ static void s_glDisable(void)
     set(A32(0)), lit(A32(0), 0);
     RET(0, 1);
 }
-static void double_light(void)
+static void double_light(int on)
 {
     typedef void (APIENTRY *env_t)(GLenum, GLenum, GLint);
-    if (!g_config.fix_brightness || !SDL_GL_ExtensionSupported("GL_ARB_multitexture")) return;
+    if (!SDL_GL_ExtensionSupported("GL_ARB_multitexture")) return;
     HOST(void (APIENTRY *)(GLenum), glActiveTextureARB)(GL_TEXTURE1);
-    HOST(env_t, glTexEnvi)(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE);
-    HOST(env_t, glTexEnvi)(GL_TEXTURE_ENV, GL_RGB_SCALE, 2);
+    HOST(env_t, glTexEnvi)(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, on ? GL_COMBINE : GL_MODULATE);
+    HOST(env_t, glTexEnvi)(GL_TEXTURE_ENV, GL_RGB_SCALE, on ? 2 : 1);
     HOST(void (APIENTRY *)(GLenum), glActiveTextureARB)(g_unit);
 }
+void opengl_brightness(void) { if (g_gl_current) double_light(g_config.fix_brightness), colour(); }
 
 static void o_wglCreateContext(void)
 {
@@ -149,7 +151,7 @@ static void o_wglCreateContext(void)
     const int fresh = !g_context;
     if (fresh && !(g_context = SDL_GL_CreateContext(window))) hle_fatal("wglCreateContext: %s", SDL_GetError());
     g_gl_current = 1;
-    if (fresh) double_light();
+    if (fresh && g_config.fix_brightness) double_light(1);
     bind_target();
     SDL_GL_SetSwapInterval(g_config.window && !g_config.script ? 1 : 0);
     if (g_config.verbose) fprintf(stderr, "[opengl] %s, %s\n", HOST(get_string_t, glGetString)(GL_RENDERER), HOST(get_string_t, glGetString)(GL_VERSION));
@@ -174,6 +176,7 @@ static void o_wglSwapIntervalEXT(void) { SDL_GL_SetSwapInterval((int)A32(0)); RE
    software frames are, so a window of another size or full screen shows the whole picture. */
 typedef void (APIENTRY *gen_t)(GLsizei, GLuint *);
 typedef void (APIENTRY *bind_t)(GLenum, GLuint);
+typedef void (APIENTRY *blit_t)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
 static GLuint g_fbo, g_colour, g_depth;
 static int g_target_w, g_target_h;
 
@@ -225,6 +228,31 @@ static void s_glViewport(void)                /* (x, y, width, height) */
 static void s_glDrawBuffer(void) { if (g_gl_current) HOST(void (APIENTRY *)(GLenum), glDrawBuffer)(buffer(A32(0))); RET(0, 1); }
 static void s_glReadBuffer(void) { if (g_gl_current) HOST(void (APIENTRY *)(GLenum), glReadBuffer)(buffer(A32(0))); RET(0, 1); }
 
+/* The fixes menu, copied into the game's framebuffer from a texture of its own; the game's texture and pixel settings are put back. */
+static void draw_menu(void)
+{
+    typedef void (APIENTRY *store_t)(GLenum, GLint);
+    static GLuint fbo, texture;
+    int w, h;
+    GLint bound, row;
+    const unsigned *menu = menu_picture(g_target_w, g_target_h, &w, &h);
+    if (!menu) return;
+    void (APIENTRY *get)(GLenum, GLint *) = HOST(void (APIENTRY *)(GLenum, GLint *), glGetIntegerv);
+    get(GL_TEXTURE_BINDING_2D, &bound), get(GL_UNPACK_ROW_LENGTH, &row);
+    if (!fbo) HOST(gen_t, glGenFramebuffers)(1, &fbo), HOST(gen_t, glGenTextures)(1, &texture);
+    HOST(bind_t, glBindTexture)(GL_TEXTURE_2D, texture);
+    HOST(store_t, glPixelStorei)(GL_UNPACK_ROW_LENGTH, 0);
+    HOST(void (APIENTRY *)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *), glTexImage2D)(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_BGRA, GL_UNSIGNED_BYTE, menu);
+    HOST(store_t, glPixelStorei)(GL_UNPACK_ROW_LENGTH, row);
+    HOST(void (APIENTRY *)(GLenum), glDisable)(GL_SCISSOR_TEST);
+    HOST(bind_t, glBindFramebuffer)(GL_READ_FRAMEBUFFER, fbo);
+    HOST(void (APIENTRY *)(GLenum, GLenum, GLenum, GLuint, GLint), glFramebufferTexture2D)(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    const int x = (g_target_w - w) / 2, y = (g_target_h + h) / 2;
+    HOST(blit_t, glBlitFramebuffer)(0, 0, w, h, x, y, x + w, y - h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    HOST(bind_t, glBindTexture)(GL_TEXTURE_2D, (GLuint)bound);
+    HOST(bind_t, glBindFramebuffer)(GL_FRAMEBUFFER, g_fbo);
+}
+
 extern pthread_t g_window_thread;
 static void o_SwapBuffers(void)               /* (dc): a frame */
 {
@@ -233,6 +261,7 @@ static void o_SwapBuffers(void)               /* (dc): a frame */
     clock_flip();
     fixes_frame();
     g_light = fixes_light();
+    draw_menu();
     script_frame();                            /* pictures read the framebuffer, before it is shown */
     int dw, dh;
     SDL_GL_GetDrawableSize(window, &dw, &dh);
@@ -241,7 +270,6 @@ static void o_SwapBuffers(void)               /* (dc): a frame */
     if (h > dh) h = dh, w = dh * sw / (sh ? sh : 1);
     const int x = (dw - w) / 2, y = (dh - h) / 2;
     hle_screen_gl_picture(sw, sh, x, y, w, h);
-    typedef void (APIENTRY *blit_t)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
     HOST(void (APIENTRY *)(GLenum), glDisable)(GL_SCISSOR_TEST);
     HOST(bind_t, glBindFramebuffer)(GL_READ_FRAMEBUFFER, g_fbo);
     HOST(bind_t, glBindFramebuffer)(GL_DRAW_FRAMEBUFFER, 0);

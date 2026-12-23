@@ -87,7 +87,7 @@ set_source_files_properties(${layer}/host_lite.c PROPERTIES COMPILE_DEFINITIONS 
 set_source_files_properties(${layer}/ddraw.c PROPERTIES COMPILE_DEFINITIONS nanosleep=clock_vblank_sleep)
 set_source_files_properties(${layer}/screen.c PROPERTIES COMPILE_DEFINITIONS SDL_SetWindowMouseRect=mouse_window_rect)
 
-add_executable(${id} main.c modules.c seh.c unicode.c time.c clock.c sound.c script.c windows.c virtual.c fixes.c mouse.c opengl32.c opengl32_calls.c $<TARGET_OBJECTS:gen> $<TARGET_OBJECTS:layer>)
+add_executable(${id} main.c modules.c seh.c unicode.c time.c clock.c sound.c script.c windows.c virtual.c fixes.c menu.c mouse.c opengl32.c opengl32_calls.c $<TARGET_OBJECTS:gen> $<TARGET_OBJECTS:layer>)
 target_include_directories(${id} PRIVATE ${headers})
 target_compile_options(${id} PRIVATE -Wall -Wextra -Werror -O2 -fno-strict-aliasing)
 add_library(gdi OBJECT gdi.c)

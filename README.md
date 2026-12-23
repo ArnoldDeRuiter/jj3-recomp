@@ -63,6 +63,8 @@ start right away. A `local.mk` with `GAME = /path/to/your/jj3` saves typing it.
 
 `fixes.ini` in `~/.local/share/jazz-recompiled/jj3/` switches the changes to the original on or off. The first start writes it.
 
+**F10** opens a menu in the game that changes the same file: the arrow keys choose, Enter switches, F10 or Esc closes. The water splashes and the OpenGL brightness change at once, the music volume and OpenGL at the next start. The game goes on behind the menu; open its own menu with Esc first to pause it.
+
 | Line | Does | Default |
 |---|---|---|
 | `MusicVolume=on` | a music volume of 0 starts at 160, and closing the game in a menu no longer saves half the volume; turn it off if you want no music | on |
@@ -70,7 +72,7 @@ start right away. A `local.mk` with `GAME = /path/to/your/jj3` saves typing it.
 | `OpenGL=on` | draws with the graphics card (Ubuntu and Windows only) | off |
 | `OpenGLBrightness=on` | the Brightness option works with OpenGL as it does without | on |
 
-`--no-fixes` starts once without any of them.
+`--no-fixes` starts once without any of them, and without the menu.
 
 ## Graphics
 
