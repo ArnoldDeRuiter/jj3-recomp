@@ -10,7 +10,7 @@ WORD = {'GLenum', 'GLboolean', 'GLbitfield', 'GLbyte', 'GLshort', 'GLint', 'GLsi
         'GLchar', 'GLintptr', 'GLsizeiptr', 'GLhandleARB'}
 FLOAT = {'GLfloat', 'GLclampf'}
 DOUBLE = {'GLdouble', 'GLclampd'}
-SPECIAL = {'glGetString', 'glDrawBuffer', 'glReadBuffer', 'glViewport'}                 # written by hand in opengl32.c
+SPECIAL = {'glGetString', 'glDrawBuffer', 'glReadBuffer', 'glViewport', 'glActiveTextureARB', 'glEnable', 'glDisable', 'glColor4f'}   # written by hand in opengl32.c
 
 
 def prototypes(text):

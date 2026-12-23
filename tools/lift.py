@@ -155,6 +155,20 @@ def bounded(true_extent, framed, bisect):
     return walk
 
 
+def bare_returns(data, info):
+    """Functions that are one `ret`, reached through the linker's jump table (`jmp target`): the function finder leaves them out."""
+    import pefile
+    image, base = pefile.PE(data=data, fast_load=True).get_memory_mapped_image(), info.image_base
+    lo, hi, found = info.code_start - base, info.code_end - base, set()
+    i = image.find(b'\xe9', lo, hi)
+    while i >= 0:
+        to = i + 5 + int.from_bytes(image[i + 1:i + 5], 'little', signed=True)
+        if image[i + 5:i + 6] == b'\xe9' and lo <= to < hi and image[to:to + 2] == b'\xc3\x90' and (base + to) % 16 == 0:
+            found.add(base + to)
+        i = image.find(b'\xe9', i + 1, hi)
+    return sorted(found)
+
+
 UNALIGNED = (('*(float*)&MEM32(', 'MEMF('), ('*(float*)ADDR(', 'MEMF('), ('*(double*)ADDR(', 'MEMD('))
 
 
@@ -228,7 +242,7 @@ def main():
                            if s.address and info.code_start <= base + s.address < info.code_end] \
             if hasattr(pe, 'DIRECTORY_ENTRY_EXPORT') else [entry]
         framed, funclets = eh_starts(data, info, Cs, CS_ARCH_X86, CS_MODE_32, eh_frame)
-        seeds += framed + funclets + [t for t, _ in templates]
+        seeds += framed + funclets + [t for t, _ in templates] + bare_returns(data, info)
         json.dump([(t, n, sorted(x for x in tsites if t <= x < t + n)) for t, n in templates],
                   open(os.path.join(rebased, stem + '.templates.json'), 'w'))
         copies += [(t, n, sorted(x for x in tsites if t <= x < t + n)) for t, n in templates]

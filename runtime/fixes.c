@@ -4,7 +4,8 @@
 #include <string.h>
 
 /* Core's tables (its exports GObjObjects and FName::Names) and the fields of Unreal 400's objects that are read here. */
-enum { OBJECTS = 0x1029BC80, NAMES = 0x10293848, OBJECT_NAME = 0x20, OBJECT_CLASS = 0x24, NAME_TEXT = 12, CLASS_DEFAULTS = 0x4D4, ACTOR_LIFE_SPAN = 0x44 };
+enum { OBJECTS = 0x1029BC80, NAMES = 0x10293848, OBJECT_OUTER = 0x18, OBJECT_NAME = 0x20, OBJECT_CLASS = 0x24, NAME_TEXT = 12, CLASS_DEFAULTS = 0x4D4, ACTOR_LIFE_SPAN = 0x44, CLIENT_BRIGHTNESS = 0x6C,
+       SUPER = 0x28, PROPERTY_OFFSET = 0x48, LEVEL_PAUSER_LENGTH = 0x3D0 };
 #define LOOK_EVERY_US 1000000u
 #define SPLASH_SECONDS 1.0f
 
@@ -51,6 +52,38 @@ void fixes_frame(void)
     fix_splashes();
 }
 
+/* SoftDrv multiplies lit surfaces by this for the Brightness setting, measured at eleven settings (decisions §11). */
+float fixes_light(void)
+{
+    static uint32_t client;
+    const uint32_t objects = MEM32(OBJECTS), count = MEM32(OBJECTS + 4);
+    for (uint32_t i = 0; i < count && !client; i++) {
+        const uint32_t o = MEM32(objects + 4 * i), class = o ? MEM32(o + OBJECT_CLASS) : 0;
+        if (class && is_named(class, "WindowsClient")) client = o;
+    }
+    const float set = client ? MEMF(client + CLIENT_BRIGHTNESS) : 0.5f;
+    return (1.0f + 2.0f * (set >= 0.0f && set <= 1.0f ? set : 0.5f)) / 1.5f;
+}
+
+/* A menu pauses the game, and the script for that writes half the music volume into JAZZ3D.ini until the menu closes (decisions §9).
+   The player's own volume if the game is paused now, else -1. */
+int fixes_paused_volume(void)
+{
+    const uint32_t objects = MEM32(OBJECTS), count = MEM32(OBJECTS + 4);
+    uint32_t property = 0, player = 0;
+    int paused = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t o = MEM32(objects + 4 * i), class = o ? MEM32(o + OBJECT_CLASS) : 0;
+        if (!class) continue;
+        if (is_named(class, "LevelInfo")) paused |= MEM32(o + LEVEL_PAUSER_LENGTH) > 1;
+        if (is_named(o, "MusicVolume") && MEM32(o + OBJECT_OUTER) && is_named(MEM32(o + OBJECT_OUTER), "JazzPlayer")) property = o;
+        for (uint32_t c = class; c && !player; c = MEM32(c + SUPER)) if (is_named(c, "JazzPlayer")) player = o;
+    }
+    if (!g_config.fix_music || !paused || !property || !player) return -1;
+    const float volume = MEMF(player + MEM32(property + PROPERTY_OFFSET));
+    return volume >= 1.0f && volume <= 255.0f ? (int)volume : -1;
+}
+
 static const struct { const char *name; int *to, on; const char *about; } switches[] = {
     { "MusicVolume", &g_config.fix_music, 1,
       "; Music at volume 0 starts at 160. The patch ships it at 0, and the game can save 0 again by itself.\n"
@@ -58,7 +91,9 @@ static const struct { const char *name; int *to, on; const char *about; } switch
     { "WaterSplashes", &g_config.fix_splashes, 0,
       "; Water splashes go away after a second. The original keeps every one, so a level gets slower the longer it runs.\n" },
     { "OpenGL", &g_config.opengl, 0,
-      "; Draw with the graphics card: smoother and faster, but darker. Ubuntu and Windows only.\n" } };
+      "; Draw with the graphics card: smoother and faster. Ubuntu and Windows only.\n" },
+    { "OpenGLBrightness", &g_config.fix_brightness, 1,
+      "; The Brightness setting in the options works with OpenGL as it does without. The original's OpenGL ignores it and is darker.\n" } };
 enum { SWITCHES = sizeof switches / sizeof *switches };
 
 static int word_is(const char *a, const char *b)
@@ -73,7 +108,7 @@ void fixes_read(void)
     char path[1100], line[512], name[64], value[64];
     int seen[SWITCHES] = { 0 };
     if (g_config.no_fixes) return;
-    if (g_clock_virtual) { g_config.fix_music = 1; return; }
+    if (g_clock_virtual) { g_config.fix_music = g_config.fix_brightness = 1; return; }
     snprintf(path, sizeof path, "%s/fixes.ini", g_config.save_dir);
     FILE *f = fopen(path, "r");
     const int fresh = !f;

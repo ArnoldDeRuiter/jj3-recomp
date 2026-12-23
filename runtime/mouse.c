@@ -49,9 +49,13 @@ void mouse_move(int dx, int dy)
     hle_input_mouse(0x200u, x + dx, y + dy);                                     /* WM_MOUSEMOVE */
 }
 
+/* pcrecomp sends a closed window to the first one the game made, for Unreal a hidden dialog; its own window has to get it. */
+static volatile int g_closing;
+int g_keep_volume = -1;
 static int SDLCALL take(void *unused, SDL_Event *e)
 {
     (void)unused;
+    if (e->type == SDL_QUIT) { g_closing = 1; return 0; }
     if (!g_relative) return 1;
     if (e->type == SDL_MOUSEMOTION) { g_dx += e->motion.xrel, g_dy += e->motion.yrel; return 0; }
     if (e->type != SDL_MOUSEBUTTONDOWN && e->type != SDL_MOUSEBUTTONUP) return 1;
@@ -60,16 +64,22 @@ static int SDLCALL take(void *unused, SDL_Event *e)
     return 0;
 }
 
+void mouse_init(void) { SDL_SetEventFilter(take, NULL); }
+
 /* After the window's events, on its thread. One move at a time: the game adds up every one it finds, each from the centre. */
 void mouse_pump(void)
 {
     SDL_Window *window = hle_screen_sdl_window();
     if (!window) return;
+    if (g_closing) {
+        g_closing = 0, g_keep_volume = fixes_paused_volume();
+        if (g_draw_window) hle_post_message(g_draw_window, 0x10u, 0, 0); else hle_exit(0);   /* WM_CLOSE */
+    }
     const int want = g_taken && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS);
     if (want != g_relative) {
         static int refused;
         if (want && refused) return;
-        SDL_SetEventFilter(take, NULL);
+        SDL_FlushEvent(SDL_MOUSEMOTION);
         refused = SDL_SetRelativeMouseMode(want ? SDL_TRUE : SDL_FALSE) && want;
         g_relative = want && !refused;
         g_dx = g_dy = g_buttons = 0, g_moved_at = 0;

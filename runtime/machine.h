@@ -63,7 +63,7 @@ typedef double __attribute__((aligned(1), may_alias)) machine_double;
 
 typedef struct {
     const char *game_dir, *save_dir, *script, *shot_dir, *audio_out, *date, *time_of_day;
-    int window, fullscreen, verbose, realtime, opengl, fix_splashes, fix_music, no_fixes;
+    int window, fullscreen, verbose, realtime, opengl, fix_splashes, fix_music, fix_brightness, no_fixes;
 } Config;
 extern Config g_config;
 
@@ -99,9 +99,13 @@ void script_frame(void);                     /* a flip: take the pictures that w
 /* fixes.c */
 void fixes_read(void);                      /* fixes.ini in the save folder, written on the first start */
 void fixes_frame(void);                     /* once a frame: the corrections that were asked for */
+int fixes_paused_volume(void);              /* the music volume to keep when the game ends in a menu, or -1 */
+float fixes_light(void);                    /* how much brighter than OpenGLDrv the software renderer lights walls and floors now */
 
 /* mouse.c */
 void mouse_move(int dx, int dy);
+extern int g_keep_volume;                    /* set when the window closes: fixes_paused_volume's answer */
+void mouse_init(void);                      /* once the window is open: its events pass here first */
 void mouse_pump(void);                      /* after the window's events, on its thread */
 extern const win32hle_shim mouse_shims[];
 

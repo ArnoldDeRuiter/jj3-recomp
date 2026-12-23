@@ -45,8 +45,12 @@ static void shown(void)
     if (hle_dd_flipping()) script_frame();
 }
 
+static void ini_set(const char *section, const char *key, const char *value);
+
 _Noreturn void machine_exit(int code)
 {
+    char volume[16];
+    if (g_keep_volume >= 0) snprintf(volume, sizeof volume, "%d", g_keep_volume), ini_set("Galaxy.GalaxyAudioSubsystem", "MusicVolume", volume);
     sound_run(g_now);
     sound_end();
     fprintf(stderr, "exit %d at %.3f s\n", code, (double)g_now / 1e6);

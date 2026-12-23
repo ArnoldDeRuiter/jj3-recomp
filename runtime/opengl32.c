@@ -83,12 +83,73 @@ static void o_DescribePixelFormat(void)       /* (dc, index, size, &format): the
     RET(1, 4);
 }
 
+/* OpenGLDrv draws a lit surface with its light map on the second texture unit, and only that. With the brightness fix this
+   unit doubles, and the colour, else white, takes half of the light wanted: only lit surfaces change, never the HUD or menus. */
+static GLenum g_unit = GL_TEXTURE0;
+static int g_lit;
+static float g_light = 1, g_colour4[4] = { 1, 1, 1, 1 };
+static void colour(void)
+{
+    static void (APIENTRY *set)(GLfloat, GLfloat, GLfloat, GLfloat);
+    const float by = g_lit ? g_light / 2 : 1;
+    if (!set) set = HOST(void (APIENTRY *)(GLfloat, GLfloat, GLfloat, GLfloat), glColor4f);
+    set(g_colour4[0] * by, g_colour4[1] * by, g_colour4[2] * by, g_colour4[3]);
+}
+static void s_glColor4f(void)
+{
+    if (!g_gl_current) RET(0, 4);
+    for (int i = 0; i < 4; i++) g_colour4[i] = F32(i);
+    colour();
+    RET(0, 4);
+}
+static void s_glActiveTextureARB(void)
+{
+    static void (APIENTRY *set)(GLenum);
+    if (!g_gl_current) RET(0, 1);
+    if (!set) set = HOST(void (APIENTRY *)(GLenum), glActiveTextureARB);
+    set(g_unit = A32(0));
+    RET(0, 1);
+}
+static void lit(GLenum what, int on)
+{
+    if (!g_config.fix_brightness || what != GL_TEXTURE_2D || g_unit != GL_TEXTURE1 || g_lit == on) return;
+    g_lit = on;
+    colour();
+}
+static void s_glEnable(void)
+{
+    static void (APIENTRY *set)(GLenum);
+    if (!g_gl_current) RET(0, 1);
+    if (!set) set = HOST(void (APIENTRY *)(GLenum), glEnable);
+    set(A32(0)), lit(A32(0), 1);
+    RET(0, 1);
+}
+static void s_glDisable(void)
+{
+    static void (APIENTRY *set)(GLenum);
+    if (!g_gl_current) RET(0, 1);
+    if (!set) set = HOST(void (APIENTRY *)(GLenum), glDisable);
+    set(A32(0)), lit(A32(0), 0);
+    RET(0, 1);
+}
+static void double_light(void)
+{
+    typedef void (APIENTRY *env_t)(GLenum, GLenum, GLint);
+    if (!g_config.fix_brightness || !SDL_GL_ExtensionSupported("GL_ARB_multitexture")) return;
+    HOST(void (APIENTRY *)(GLenum), glActiveTextureARB)(GL_TEXTURE1);
+    HOST(env_t, glTexEnvi)(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE);
+    HOST(env_t, glTexEnvi)(GL_TEXTURE_ENV, GL_RGB_SCALE, 2);
+    HOST(void (APIENTRY *)(GLenum), glActiveTextureARB)(g_unit);
+}
+
 static void o_wglCreateContext(void)
 {
     SDL_Window *window = hle_screen_sdl_window();
     if (!window) hle_fatal("wglCreateContext: --opengl needs a window");
-    if (!g_context && !(g_context = SDL_GL_CreateContext(window))) hle_fatal("wglCreateContext: %s", SDL_GetError());
+    const int fresh = !g_context;
+    if (fresh && !(g_context = SDL_GL_CreateContext(window))) hle_fatal("wglCreateContext: %s", SDL_GetError());
     g_gl_current = 1;
+    if (fresh) double_light();
     bind_target();
     SDL_GL_SetSwapInterval(g_config.window && !g_config.script ? 1 : 0);
     if (g_config.verbose) fprintf(stderr, "[opengl] %s, %s\n", HOST(get_string_t, glGetString)(GL_RENDERER), HOST(get_string_t, glGetString)(GL_VERSION));
@@ -171,6 +232,7 @@ static void o_SwapBuffers(void)               /* (dc): a frame */
     if (!g_gl_current || !window || !pthread_equal(pthread_self(), g_window_thread)) RET(1, 1);
     clock_flip();
     fixes_frame();
+    g_light = fixes_light();
     script_frame();                            /* pictures read the framebuffer, before it is shown */
     int dw, dh;
     SDL_GL_GetDrawableSize(window, &dw, &dh);
@@ -259,4 +321,5 @@ const win32hle_shim opengl_shims[] = { SHIM(ChoosePixelFormat), SHIM(SetPixelFor
         SHIM(wglCreateContext), SHIM(wglMakeCurrent), SHIM(wglDeleteContext), SHIM(wglGetCurrentContext), SHIM(wglGetCurrentDC),
         SHIM(wglShareLists), SHIM(wglGetProcAddress), SHIM(wglSwapIntervalEXT), SHIM(SwapBuffers), SHIM(EnumDisplaySettingsA), SHIM(EnumDisplaySettingsW), SHIM(ChangeDisplaySettingsA),
         SHIM(ChangeDisplaySettingsW), { "glGetString", s_glGetString }, { "glDrawBuffer", s_glDrawBuffer },
-        { "glReadBuffer", s_glReadBuffer }, { "glViewport", s_glViewport }, { 0, 0 } };
+        { "glReadBuffer", s_glReadBuffer }, { "glViewport", s_glViewport },
+        { "glActiveTextureARB", s_glActiveTextureARB }, { "glEnable", s_glEnable }, { "glDisable", s_glDisable }, { "glColor4f", s_glColor4f }, { 0, 0 } };

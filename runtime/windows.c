@@ -118,5 +118,6 @@ void windows_screen_opened(void)
 {
     g_window_thread = pthread_self();
     hle_set_pump_hook(pump);
+    mouse_init();
     g_gdi_shown = hle_gdi_window_hook, hle_gdi_window_hook = gdi_shown;
 }
