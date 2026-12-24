@@ -27,7 +27,8 @@ Bug fixes and changes on top of the original go in a menu where each one can be 
 - [x] **A window bigger than the screen** stopped the game at start on X11 (`BadValue` from XFIXES; decisions §15).
 - [x] **Closing the window** did nothing, nor did a SIGTERM with OpenGL: the close went to a hidden window, and Unreal's shutdown lacked a function (decisions §15).
 - [x] **Live play in the browser** hung the page: only headless runs had worked (decisions §17).
-- [ ] **Options > Advanced ends the game** in every renderer: it opens Unreal's own Windows settings window, whose list fails (`Result!=LB_ERR`, `Window.h` line 2904).
+- [x] **Options > Advanced ended the game** in every renderer: it opens Unreal's own Windows settings window, whose list failed (`Result!=LB_ERR`, `Window.h` line 2904). The window now works and is drawn over the game's picture (decisions §18).
+  - [ ] Its "..." button for the level editor's colours opens nothing: Windows' own window to choose a colour is not done. The colours are in `JAZZ3D.ini`.
 - [ ] A whole level played through. Fifteen minutes of random keys (three seeds) now run without a fault (decisions §13).
 - [x] **Frames get slower the longer a level runs**, even standing still: the original's own bug, a splash actor that is never destroyed (decisions §14). The correction is in the list of the fixes menu.
 - [x] Other targets: Raspberry Pi, Windows, webOS and the browser give the same pictures and sound as Ubuntu (`make targets`, decisions §12).

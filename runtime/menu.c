@@ -1,6 +1,7 @@
 /* The fixes menu (F10): drawn into the game's own picture, so it looks and works the same with both renderers and on every target. */
 #include "machine.h"
 #include "fixes.h"
+#include "panel.h"
 #include <SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -19,22 +20,6 @@ enum { VK_BACK_KEY = 0x08, VK_ENTER = 0x0D, VK_ESC = 0x1B, VK_SPACEBAR = 0x20, V
 static int g_open, g_row;
 static uint8_t g_took[256];                    /* keys whose press the menu took: it takes their release too */
 
-/* Five dots wide, seven rows, the leftmost dot highest. */
-static const struct { char c; uint8_t row[7]; } letters[] = {
-    { 'A', { 14, 17, 17, 31, 17, 17, 17 } }, { 'B', { 30, 17, 17, 30, 17, 17, 30 } }, { 'C', { 14, 17, 16, 16, 16, 17, 14 } },
-    { 'D', { 30, 17, 17, 17, 17, 17, 30 } }, { 'E', { 31, 16, 16, 30, 16, 16, 31 } }, { 'F', { 31, 16, 16, 30, 16, 16, 16 } },
-    { 'G', { 14, 17, 16, 23, 17, 17, 15 } }, { 'H', { 17, 17, 17, 31, 17, 17, 17 } }, { 'I', { 14, 4, 4, 4, 4, 4, 14 } },
-    { 'J', { 7, 2, 2, 2, 2, 18, 12 } }, { 'K', { 17, 18, 20, 24, 20, 18, 17 } }, { 'L', { 16, 16, 16, 16, 16, 16, 31 } },
-    { 'M', { 17, 27, 21, 21, 17, 17, 17 } }, { 'N', { 17, 25, 21, 19, 17, 17, 17 } }, { 'O', { 14, 17, 17, 17, 17, 17, 14 } },
-    { 'P', { 30, 17, 17, 30, 16, 16, 16 } }, { 'Q', { 14, 17, 17, 17, 21, 18, 13 } }, { 'R', { 30, 17, 17, 30, 20, 18, 17 } },
-    { 'S', { 15, 16, 16, 14, 1, 1, 30 } }, { 'T', { 31, 4, 4, 4, 4, 4, 4 } }, { 'U', { 17, 17, 17, 17, 17, 17, 14 } },
-    { 'V', { 17, 17, 17, 17, 17, 10, 4 } }, { 'W', { 17, 17, 17, 21, 21, 21, 10 } }, { 'X', { 17, 17, 10, 4, 10, 17, 17 } },
-    { 'Y', { 17, 17, 10, 4, 4, 4, 4 } }, { 'Z', { 31, 1, 2, 4, 8, 16, 31 } }, { '0', { 14, 17, 19, 21, 25, 17, 14 } },
-    { '1', { 4, 12, 4, 4, 4, 4, 14 } }, { '2', { 14, 17, 1, 6, 8, 16, 31 } }, { '3', { 30, 1, 1, 14, 1, 1, 30 } },
-    { '4', { 2, 6, 10, 18, 31, 2, 2 } }, { '5', { 31, 16, 30, 1, 1, 17, 14 } }, { '6', { 6, 8, 16, 30, 17, 17, 14 } },
-    { '7', { 31, 1, 2, 4, 8, 8, 8 } }, { '8', { 14, 17, 17, 14, 17, 17, 14 } }, { '9', { 14, 17, 17, 15, 1, 2, 12 } },
-    { '.', { 0, 0, 0, 0, 0, 12, 12 } }, { ',', { 0, 0, 0, 0, 12, 4, 8 } }, { ':', { 0, 12, 12, 0, 12, 12, 0 } }, { '-', { 0, 0, 0, 14, 0, 0, 0 } } };
-
 static uint32_t g_panel[(COLUMNS * CELL_W + 2 * MARGIN) * 8 * ((9 + MOST) * CELL_H + 2 * MARGIN) * 8];
 static int g_w, g_h, g_scale;
 
@@ -46,15 +31,14 @@ static void box(int x, int y, int w, int h, uint32_t colour)
 static void text(int column, int y, const char *s, uint32_t colour)
 {
     for (int x = MARGIN + column * CELL_W; *s && column < COLUMNS; s++, column++, x += CELL_W) {
-        const char c = *s >= 'a' && *s <= 'z' ? (char)(*s - 32) : *s;
-        for (size_t k = 0; k < sizeof letters / sizeof *letters; k++)
-            if (letters[k].c == c) for (int j = 0; j < 7; j++) for (int i = 0; i < 5; i++) if (letters[k].row[j] >> (4 - i) & 1) box(x + i, y + 2 + j, 1, 1, colour);
+        const uint8_t *row = letter(*s >= 'a' && *s <= 'z' ? (char)(*s - 32) : *s);
+        for (int j = 0; j < LETTER_ROWS; j++) for (int i = 0; i < 5; i++) if (row[j] >> (4 - i) & 1) box(x + i, y + 2 + j, 1, 1, colour);
     }
 }
 
 const unsigned *menu_picture(int width, int height, int *w, int *h)
 {
-    if (!g_open) return NULL;
+    if (!g_open) return panel_picture(width, height, w, h);
     const int wide = COLUMNS * CELL_W + 2 * MARGIN, high = (fixes_count + 7) * CELL_H + 2 * MARGIN;
     g_scale = height / 240 < width / 320 ? height / 240 : width / 320;
     g_scale = g_scale < 1 ? 1 : g_scale > 8 ? 8 : g_scale;
@@ -81,7 +65,7 @@ void menu_draw(void)
     const uint8_t *pixels;
     int w, h, pitch, bits, mw, mh;
     unsigned seq;
-    if (!g_open || !hle_gdi_window_frame(&pixels, &w, &h, &pitch, &bits, &seq) || bits != 32) return;
+    if (!hle_gdi_window_frame(&pixels, &w, &h, &pitch, &bits, &seq) || bits != 32) return;
     const uint32_t *menu = menu_picture(w, h, &mw, &mh);
     if (!menu) return;
     uint8_t *to = (uint8_t *)(uintptr_t)pixels + (h - mh) / 2 * pitch + (w - mw) / 2 * 4;      /* the runtime's own memory: w_GetDC gave it */

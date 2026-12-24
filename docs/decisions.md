@@ -123,3 +123,14 @@ The Raspberry Pi, the TV, the Switch and the browser surely have only OpenGL ES 
 - `--opengles` uses it on Ubuntu. `make opengl-test` compares it, and WebGL in Chrome, with desktop OpenGL: the mean difference of a picture is under 0.05 and 0.35 of 255. It is not to the byte, as rounding differs.
 - **The browser** ran the game on the page's own thread, so a game with a window hung the page; the tests had only used `--headless`. The game now runs in a worker (`PROXY_TO_PTHREAD`). It never rests there, so a canvas of the worker's own would never be shown: each WebGL picture goes to the page as an ImageBitmap, and the game waits for the page to show it. SDL 2.32 reads the sound's rate from the wrong thread, which `sound.c` corrects.
 - **Garbage collection.** Core marks objects by serializing each one from inside the one that refers to it, thousands of calls deep. Chrome gives a worker about half the stack of a page, which overflowed. `runtime/garbage.c` puts the objects in a list instead, on every target; the pictures and sound did not change.
+
+## 18. The settings window
+
+Options > Advanced opens a real Windows window of Unreal's `Window.dll`: a list that draws its own items, with a text field, a drop-down list or a button laid over the chosen one. pcrecomp keeps the state of such windows but draws nothing, and its list box broke the game: Unreal puts numbers in the list instead of texts and asks for the row of a number, pcrecomp looked for a text, found none, and the game stopped with `Result!=LB_ERR`.
+
+- `runtime/controls.c` replaces the list box: numbers as items, a height for each one, a scroll bar, the mouse wheel and the keys. The text field, the button and the drop-down list keep pcrecomp's behaviour and get a face, with some corrections: a field now tells the game that its text was changed (without that the game ignored what was typed), and Enter no longer deletes the selected text.
+- `runtime/panel.c` lets the window draw into a picture of its own and lays that over the game's, like the F10 menu. So it works in both renderers, full screen and on targets without windows. A picture of 1040 by 720 or more shows it at twice the size.
+- The letters are `runtime/letters.c`, shared with the F10 menu, as no target can count on a system font.
+- Compared with the original in Wine: the same groups, rows and controls. There the arrow keys do nothing until the first click; here they work at once, as a TV or a console may have no mouse.
+- Esc closes the window, which the original does not do. It closes when the key comes up, because the game reads the keys itself and would leave its own menu on the same press.
+- `make targets` opens the window, changes two settings and closes it on every target.

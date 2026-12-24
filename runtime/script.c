@@ -1,16 +1,18 @@
 /* Keys, pictures and waits at set times, in the syntax docs/scripts.md describes; addresses here are whole 32-bit ones. */
 #include "machine.h"
+#include "panel.h"
 #include "fixes.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { RELEASE, PRESS, SHOT, FILM, POKE, WAIT, END, MOUSE, BUTTON };
+enum { RELEASE, PRESS, SHOT, FILM, POKE, WAIT, END, MOUSE, BUTTON, POINT };
 enum { WAIT_LIMIT_US = 60000000 };
 typedef struct { uint64_t at; int kind, order, bytes; uint32_t value; uint8_t data[8]; } Event;
 static Event *g_events;
 static int g_count, g_next, g_shots;
 static uint64_t g_shift, g_film_until;
+static int g_at, g_at_x, g_at_y;                /* where at= put the pointer */
 
 static const struct { const char *name; int scan; uint8_t vk; } keys[] = {
         { "enter", 0x1C, 0x0D }, { "space", 0x39, 0x20 }, { "esc", 0x01, 0x1B }, { "up", 0xE048, 0x26 }, { "down", 0xE050, 0x28 },
@@ -82,6 +84,10 @@ void script_init(void)
             int dx, dy;
             if (sscanf(name + 6, "%d/%d", &dx, &dy) != 2) bad(name);
             add(ms, MOUSE, (uint32_t)(uint16_t)(int16_t)dx | (uint32_t)(uint16_t)(int16_t)dy << 16);
+        } else if (n > 3 && !memcmp(name, "at=", 3)) {               /* at=X/Y: the pointer at this pixel of the picture, for the buttons after it */
+            int x, y;
+            if (sscanf(name + 3, "%d/%d", &x, &y) != 2) bad(name);
+            add(ms, POINT, (uint32_t)(uint16_t)(int16_t)x | (uint32_t)(uint16_t)(int16_t)y << 16);
         } else if (n == 3 && (!memcmp(name, "lmb", 3) || !memcmp(name, "rmb", 3))) {   /* a mouse button, held like a key */
             const uint32_t down = *name == 'l' ? 0x201u : 0x204u;                       /* WM_LBUTTONDOWN, WM_RBUTTONDOWN */
             add(ms, BUTTON, down), add(ms + hold, BUTTON, down + 1);
@@ -111,7 +117,9 @@ void script_run(void)
         else if (e->kind == MOUSE) {
             over_window();
             mouse_move((int16_t)(e->value & 0xFFFFu), (int16_t)(e->value >> 16));
-        } else if (e->kind == BUTTON) { int x, y; over_window(); hle_input_position(&x, &y); hle_input_mouse(e->value, x, y); }
+        } else if (e->kind == POINT) panel_mouse(0x200u, g_at_x = (int16_t)(e->value & 0xFFFFu), g_at_y = (int16_t)(e->value >> 16)), g_at = 1;
+        else if (e->kind == BUTTON && g_at) panel_mouse(e->value, g_at_x, g_at_y);
+        else if (e->kind == BUTTON) { int x, y; over_window(); hle_input_position(&x, &y); hle_input_mouse(e->value, x, y); }
         else if (memcmp(hle_ptr(e->value), e->data, (size_t)e->bytes)) {
             if (g_now - (e->at + g_shift) > WAIT_LIMIT_US) { fprintf(stderr, "script: waited a minute for %08X\n", e->value); machine_exit(3); }
             return;

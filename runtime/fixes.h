@@ -14,7 +14,7 @@ void fix_switch(int k);                        /* the other way, also in fixes.i
 
 /* menu.c: F10 */
 int menu_key(unsigned vk, int down);           /* a Windows key code; nonzero: the menu took it */
-const unsigned *menu_picture(int width, int height, int *w, int *h);   /* the panel for a picture of that size, blue lowest, top row first; NULL while closed */
+const unsigned *menu_picture(int width, int height, int *w, int *h);   /* the panel for a picture of that size, blue lowest, top row first; while closed, that of a panel, or NULL */
 void menu_init(void);
 void menu_draw(void);                          /* over the software renderer's picture */
 void opengl_brightness(void);                  /* opengl32.c: the brightness fix went on or off */

@@ -1,5 +1,6 @@
 /* The Unicode (W) calls the engine makes, answered by pcrecomp's ANSI (A) twins: strings in are narrowed, strings out widened. */
 #include "machine.h"
+#include "panel.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -95,20 +96,39 @@ static void simple(void)
 #define WM_SETTEXT 0x000C
 #define WM_GETTEXT 0x000D
 
-/* (hwnd, msg, wparam, lparam) from argument `first`: text goes in narrow and comes out wide. */
+/* Messages to a combo box: with a text, and the one that asks for one. */
+static int combo_takes(uint32_t msg) { return msg == 0x143 || msg == 0x14A || msg == 0x14C || msg == 0x14D || msg == 0x158; }
+#define CB_GETLBTEXT 0x148
+#define EM_REPLACESEL 0xC2
+
+/* (hwnd, msg, wparam, lparam) from argument `first`, on its way to a procedure of Windows': text goes in narrow and comes out wide. */
 static void message(int first)
 {
-    const uint32_t msg = ARG(first + 1), wide = ARG(first + 3), max = ARG(first + 2);
-    if (msg == WM_SETTEXT) ARG(first + 3) = narrow(wide);
+    const uint32_t msg = ARG(first + 1), wide = ARG(first + 3), max = msg == CB_GETLBTEXT ? 512 : ARG(first + 2);
+    if (msg == WM_SETTEXT || msg == EM_REPLACESEL || combo_takes(msg)) ARG(first + 3) = narrow(wide);
+    if (msg == CB_GETLBTEXT) {
+        ARG(first + 3) = scratch(max);
+        const uint32_t a = ARG(first + 3);
+        call_a();
+        if (g_eax != 0xFFFFFFFFu) g_eax = widen(wide, a, max);
+        return;
+    }
     if (msg != WM_GETTEXT) { call_a(); return; }
     ARG(first + 3) = scratch(max + 1);
     const uint32_t a = ARG(first + 3);
     call_a();
     g_eax = widen(wide, a, max);
 }
-static void w_SendMessageW(void) { message(0); }
+/* The game's own procedures get their text as it was sent. */
+static void w_SendMessageW(void)
+{
+    const char *const name = g_cur_import;
+    const int builtin = control_is_builtin(call2("GetWindowLongA", ARG(0), (uint32_t)-4));
+    g_cur_import = name;                                  /* the question changed it */
+    if (builtin) message(0); else call_a();
+}
 static void w_DefWindowProcW(void) { message(0); }
-static void w_CallWindowProcW(void) { message(1); }
+static void w_CallWindowProcW(void) { if (control_is_builtin(ARG(0))) message(1); else call_a(); }
 
 /* ---- strings and structures that come back ---- */
 
@@ -216,6 +236,13 @@ static void w_GetTextExtentPoint32W(void)
 }
 
 static void w_DrawTextW(void)
+{
+    const uint32_t n = ARG(2);
+    ARG(1) = narrow_n(ARG(1), (int32_t)n < 0 ? ~0u : n);
+    call_a();
+}
+
+static void w_DrawTextExW(void)
 {
     const uint32_t n = ARG(2);
     ARG(1) = narrow_n(ARG(1), (int32_t)n < 0 ? ~0u : n);
@@ -518,7 +545,7 @@ const win32hle_shim unicode_shims[] = {
     { "GetSystemDirectoryW", w_GetSystemDirectoryW }, { "GetWindowsDirectoryW", w_GetWindowsDirectoryW },
     { "GetComputerNameW", name_out }, { "GetUserNameW", name_out }, { "GetFullPathNameW", w_GetFullPathNameW },
     { "GetVersionExW", w_GetVersionExW }, { "FindFirstFileW", w_FindFirstFileW }, { "FindNextFileW", w_FindNextFileW },
-    { "RegisterClassExW", w_RegisterClassExW }, { "GetTextExtentPoint32W", w_GetTextExtentPoint32W }, { "DrawTextW", w_DrawTextW },
+    { "RegisterClassExW", w_RegisterClassExW }, { "GetTextExtentPoint32W", w_GetTextExtentPoint32W }, { "DrawTextW", w_DrawTextW }, { "DrawTextExW", w_DrawTextExW },
     { "AppendMenuW", w_AppendMenuW }, { "RegQueryValueExW", w_RegQueryValueExW }, { "RegSetValueExW", w_RegSetValueExW },
     { "FormatMessageW", w_FormatMessageW },
     { NULL, NULL }

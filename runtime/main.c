@@ -1,6 +1,7 @@
 /* Starts a lifted 32-bit Windows game from the player's own copy. */
 #define SDL_MAIN_HANDLED
 #include "machine.h"
+#include "panel.h"
 #include "gles.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -219,6 +220,9 @@ int main(int argc, char **argv)
         win32hle_register(gl_shims);
         opengl_init();
     }
+    win32hle_register(panel_shims);
+    win32hle_register(control_shims);
+    win32hle_register(text_shims);
     win32hle_register(module_shims);         /* the first answer to a name wins */
     win32hle_register(virtual_shims);
     win32hle_register(seh_shims);

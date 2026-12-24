@@ -1,6 +1,7 @@
 /* The processor, and Windows calls win32hle lacks. The games draw a window frame of their own; full screen nobody sees it. */
 #include "machine.h"
 #include "fixes.h"
+#include "panel.h"
 #include <stdio.h>
 #include <pthread.h>
 #include <string.h>
@@ -110,16 +111,19 @@ static void gdi_shown(void)
 {
     if (!pthread_equal(pthread_self(), g_window_thread) || !g_gdi_shown) return;
     const int frame = !hle_dd_flipping();                /* a game that draws with GDI: each blit to its window is a frame */
-    if (frame) clock_flip(), fixes_frame(), menu_draw();
+    if (frame) clock_flip(), fixes_frame(), panel_frame(), menu_draw();
     g_gdi_shown();
     if (frame) script_frame();
 }
+
+static int panel_open(void) { return panel_root() != 0; }
 
 void windows_screen_opened(void)
 {
     g_window_thread = pthread_self();
     hle_set_pump_hook(pump);
     mouse_init();
+    hle_screen_cursor_hook = panel_open;
     if (!g_config.no_fixes) menu_init();
     g_gdi_shown = hle_gdi_window_hook, hle_gdi_window_hook = gdi_shown;
 }

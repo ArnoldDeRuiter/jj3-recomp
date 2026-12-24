@@ -1,6 +1,7 @@
 /* opengl32.dll and the GDI calls that go with it, on the host's OpenGL through SDL: used with --opengl. */
 #include "opengl32.h"
 #include "fixes.h"
+#include "panel.h"
 #include "gles.h"
 #include "program.h"
 #include <stdio.h>
@@ -279,7 +280,7 @@ static void s_glViewport(void)                /* (x, y, width, height) */
 static void s_glDrawBuffer(void) { if (g_gl_current) HOST(void (APIENTRY *)(GLenum), glDrawBuffer)(buffer(A32(0))); RET(0, 1); }
 static void s_glReadBuffer(void) { if (g_gl_current) HOST(void (APIENTRY *)(GLenum), glReadBuffer)(buffer(A32(0))); RET(0, 1); }
 
-/* The fixes menu, copied into the game's framebuffer from a texture of its own; the game's texture and pixel settings are put back. */
+/* The fixes menu or a panel, copied into the game's framebuffer from a texture of its own; the game's texture and pixel settings are put back. */
 static void draw_menu(void)
 {
     typedef void (APIENTRY *store_t)(GLenum, GLint);
@@ -312,6 +313,7 @@ static void o_SwapBuffers(void)               /* (dc): a frame */
     if (!g_gl_current || !window || !pthread_equal(pthread_self(), g_window_thread)) RET(1, 1);
     clock_flip();
     fixes_frame();
+    panel_frame();
     g_light = fixes_light();
     draw_menu();
     script_frame();                            /* pictures read the framebuffer, before it is shown */
