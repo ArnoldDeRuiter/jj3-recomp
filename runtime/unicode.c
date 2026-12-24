@@ -519,7 +519,22 @@ static void k_DrawEdge(void)
     RET(1, 4);
 }
 
+/* A text too long for its buffer fills it and then fails, as on Windows: MSVCRT's _wtoi counts on that for a number with more text behind it. */
+static void convert(const char *name)          /* (code page, flags, from, length, to, room, ...) */
+{
+    const uint32_t from = A32(2), room = A32(5), wide = *name == 'W';
+    uint32_t length = A32(3);
+    if (from && length == ~0u) length = (wide ? wide_length(from) : (uint32_t)strlen(hle_ptr(from))) + 1;
+    const int too_long = from && room && length > room;
+    if (too_long) MEM32(g_esp + 16) = room;
+    for (const win32hle_shim *t = win32hle_kernel32_crt; t->name; t++) if (!strcmp(t->name, name)) { t->fn(); break; }
+    if (too_long) hle_set_last_error(122), g_eax = 0;                 /* ERROR_INSUFFICIENT_BUFFER */
+}
+static void k_MultiByteToWideChar(void) { convert("MultiByteToWideChar"); }
+static void k_WideCharToMultiByte(void) { convert("WideCharToMultiByte"); }
+
 const win32hle_shim unicode_shims[] = {
+    { "MultiByteToWideChar", k_MultiByteToWideChar }, { "WideCharToMultiByte", k_WideCharToMultiByte },
     { "DrawEdge", k_DrawEdge },
     { "GetClassLongA", k_GetClassLong }, { "GetClassLongW", k_GetClassLong },
     { "SetClassLongA", k_SetClassLong }, { "SetClassLongW", k_SetClassLong },

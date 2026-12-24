@@ -77,6 +77,8 @@ void menu_draw(void)
 int menu_key(unsigned vk, int down)
 {
     vk &= 0xFF;
+    if (colour_key(vk, down)) return 1;
+    if (g_config.no_fixes) return 0;
     if (!down) { const int took = g_took[vk]; g_took[vk] = 0; return took; }
     if (!g_open && vk != VK_F10_KEY) return 0;
     const int again = g_took[vk];              /* held down: only moving repeats */
@@ -97,13 +99,13 @@ static int window_key(int scancode, int down)
     static const struct { int scancode; uint8_t vk, scan; } remote[] = { { 482, VK_ESC, 0x01 }, { 486, VK_F10_KEY, 0x44 } };       /* Back, and red for the fixes menu */
     for (size_t k = 0; k < sizeof remote / sizeof *remote; k++) {
         if (remote[k].scancode != scancode) continue;
-        if (g_config.no_fixes || !menu_key(remote[k].vk, down)) hle_input_key(down, remote[k].vk, remote[k].scan);
+        if (!menu_key(remote[k].vk, down)) hle_input_key(down, remote[k].vk, remote[k].scan);
         return 1;
     }
 #endif
     static const struct { int scancode; unsigned vk; } keys[] = { { SDL_SCANCODE_F10, VK_F10_KEY }, { SDL_SCANCODE_ESCAPE, VK_ESC }, { SDL_SCANCODE_UP, VK_UP_KEY },
             { SDL_SCANCODE_DOWN, VK_DOWN_KEY }, { SDL_SCANCODE_LEFT, VK_LEFT_KEY }, { SDL_SCANCODE_RIGHT, VK_RIGHT_KEY }, { SDL_SCANCODE_RETURN, VK_ENTER },
-            { SDL_SCANCODE_KP_ENTER, VK_ENTER }, { SDL_SCANCODE_SPACE, VK_SPACEBAR }, { SDL_SCANCODE_BACKSPACE, VK_BACK_KEY } };
+            { SDL_SCANCODE_KP_ENTER, VK_ENTER }, { SDL_SCANCODE_SPACE, VK_SPACEBAR }, { SDL_SCANCODE_BACKSPACE, VK_BACK_KEY }, { SDL_SCANCODE_PAGEUP, 0x21 }, { SDL_SCANCODE_PAGEDOWN, 0x22 } };
     static uint8_t took[SDL_NUM_SCANCODES];
     for (size_t k = 0; k < sizeof keys / sizeof *keys; k++) {
         if (keys[k].scancode != scancode) continue;
@@ -112,11 +114,11 @@ static int window_key(int scancode, int down)
     }
     if (scancode == SDL_SCANCODE_F11 || scancode == SDL_SCANCODE_F12 || scancode < 0 || scancode >= SDL_NUM_SCANCODES) return 0;    /* the window's own */
     if (!down) { const int was = took[scancode]; took[scancode] = 0; return was; }
-    return took[scancode] = (uint8_t)g_open;
+    return took[scancode] = (uint8_t)(g_open || colour_is_open());
 }
 
 void menu_init(void)
 {
     hle_screen_key_hook = window_key;
-    if (g_config.window) fprintf(stderr, "[fix] F10 opens the menu of fixes\n");
+    if (g_config.window && !g_config.no_fixes) fprintf(stderr, "[fix] F10 opens the menu of fixes\n");
 }

@@ -14,7 +14,12 @@ int fix_is_on(int k);                          /* now, or for one that waits, fr
 void fix_switch(int k);                        /* the other way, also in fixes.ini */
 
 recomp_func_t fixes_replaces(uint32_t va);      /* the game's function at this address, corrected, or NULL */
-extern int g_fix_saves;
+extern int g_fix_saves, g_fix_maps;
+recomp_func_t maps_replaces(uint32_t va);      /* maps.c */
+
+/* Core's table of objects (its export GObjObjects), and the fields of Unreal 400's objects, classes and properties. */
+enum { OBJECTS = 0x1029BC80, OBJECT_OUTER = 0x18, OBJECT_NAME = 0x20, OBJECT_CLASS = 0x24, SUPER = 0x28, PROPERTY_OFFSET = 0x48, CLASS_DEFAULTS = 0x4D4 };
+int object_is_named(uint32_t object, const char *name);
 
 /* menu.c: F10 */
 int menu_key(unsigned vk, int down);           /* a Windows key code; nonzero: the menu took it */

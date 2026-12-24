@@ -30,7 +30,7 @@ static struct { int kind; uint32_t value; uint32_t repeat_at; } g_sent[BUTTONS];
 
 static void key(int down, uint32_t vk, uint32_t scan)
 {
-    if (!g_config.no_fixes && menu_key(vk, down)) return;
+    if (menu_key(vk, down)) return;
     hle_input_key(down, vk, scan);
 }
 

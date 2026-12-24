@@ -11,6 +11,14 @@ const unsigned *panel_picture(int width, int height, int *w, int *h);     /* as 
 void panel_mouse(uint32_t message, int x, int y);                          /* in the game's screen coordinates */
 extern const win32hle_shim panel_shims[], control_shims[], text_shims[];
 
+int colour_is_open(void);                      /* colour.c: the window to choose a colour, over the panel */
+int colour_key(unsigned vk, int down);         /* nonzero: it took the key */
+void colour_mouse(uint32_t message, int x, int y);                         /* in the game's picture */
+const unsigned *colour_picture(int width, int height, int *w, int *h);
+extern const win32hle_shim colour_shims[];
+uint32_t control_clicked(void);                /* the button that was pressed last */
+void control_click(uint32_t button);           /* press it again, soon */
+
 uint32_t control_dropped(void);                /* the combo box whose list is open, or 0 */
 void control_draw_list(const Canvas *to, int x, int y, int w);             /* that list, w wide */
 int control_list_height(void);

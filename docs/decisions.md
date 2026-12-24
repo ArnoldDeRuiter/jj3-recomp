@@ -107,7 +107,7 @@ pcrecomp also keeps the mouse inside the picture with `SDL_SetWindowMouseRect`. 
 
 Changes to the original are switches in `fixes.ini` in the save folder, one `Name=on` or `Name=off` line each with a comment that says what it changes. The first start writes it, and a switch added later is appended with its default to a file that lacks it.
 
-- On by default: `MusicVolume`, as the game has no music without it, and `OpenGLBrightness`, as it only matters to who chose OpenGL. Off: `WaterSplashes` and `OpenGL`.
+- On by default: `MusicVolume`, as the game has no music without it, `SaveGames` and `BrokenMaps`, as without them the game ends, and `OpenGLBrightness`, as it only matters to who chose OpenGL. Off: `WaterSplashes` and `OpenGL`.
 - `--fix-splashes` and `--opengl` turn a fix on whatever the file says. `--no-fixes` does not read the file and corrects nothing by itself.
 - Scripted runs neither read nor write the file, so comparisons do not depend on what a player chose. They use the defaults.
 - With `--headless` the file's `OpenGL` is ignored, as there is no window to draw in.
@@ -133,6 +133,8 @@ Options > Advanced opens a real Windows window of Unreal's `Window.dll`: a list 
 - The letters are `runtime/letters.c`, shared with the F10 menu, as no target can count on a system font.
 - Compared with the original in Wine: the same groups, rows and controls. There the arrow keys do nothing until the first click; here they work at once, as a TV or a console may have no mouse.
 - Esc closes the window, which the original does not do. It closes when the key comes up, because the game reads the keys itself and would leave its own menu on the same press.
+- The "..." beside a colour opens a window like Windows' own (`runtime/colour.c`): the 48 basic colours, and red, green and blue. It works with the mouse, the keys and a controller. The game expects its call to wait for the answer, which would stop its own loop; instead the call answers "nothing chosen" at once, and a chosen colour presses the same button again and is then given at once.
+- Some of those colours had lost their red: MSVCRT turns text into a number through a buffer of 20 letters and counts on Windows to fill it when the text is longer, and pcrecomp left it empty. So any number with that much text behind it was 0. Corrected in `runtime/unicode.c`; the colours now match the original in Wine.
 - `make targets` opens the window, changes two settings and closes it on every target.
 
 ## 19. Controllers
@@ -156,8 +158,11 @@ Saving and loading were both broken in the original; the patch's ReadMe lists th
 
 Each of the 29 maps was loaded and played with random keys, controller input, saves and loads for 25 seconds, and jvillage for a minute with six seeds.
 
-- `Autoplay` and `tomswamp` have no starting place for a player. The original stops with the same error.
-- `JRocket2Alec` crashed once: the original's software renderer keeps the surfaces in view in a list with room for about 1050, does not check it, and this map showed 1053. The entries are all different, so it is the map and not a fault of the runtime. It is not corrected.
+The original cannot play three of them. `BrokenMaps=on` in `fixes.ini`, the default, corrects that (`runtime/maps.c`):
+
+- `tomswamp` is a swamp with hills and trees that was saved unfinished. It has no starting place, and its walls have no zone numbers, so Unreal takes every place for solid rock and the player "fell out of the world". Every open space becomes zone 1, and the player starts at the light nearest the middle that has room.
+- `Autoplay` holds four cameras of the level editor and nothing else: no walls, no floor. The title level opens instead.
+- `JRocket2Alec` has more surfaces in view than the software renderer's list has room for: 1024, unchecked, and 1053 were needed. The list is only read to clear a cache after each view, so what does not fit is kept outside and cleared there.
 
 ## 22. MMX on the host's vectors
 

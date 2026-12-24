@@ -234,6 +234,7 @@ int main(int argc, char **argv)
         opengl_init();
     }
     win32hle_register(panel_shims);
+    win32hle_register(colour_shims);
     win32hle_register(control_shims);
     win32hle_register(text_shims);
     win32hle_register(file_shims);

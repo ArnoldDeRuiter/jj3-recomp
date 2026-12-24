@@ -118,7 +118,7 @@ void script_run(void)
 {
     for (; g_next < g_count && g_events[g_next].at + g_shift <= g_now; g_next++) {
         const Event *e = &g_events[g_next];
-        if (e->kind <= PRESS && !g_config.no_fixes && menu_key(keys[e->value].vk, e->kind == PRESS)) continue;
+        if (e->kind <= PRESS && menu_key(keys[e->value].vk, e->kind == PRESS)) continue;
         else if (e->kind <= PRESS) hle_input_key(e->kind == PRESS, keys[e->value].vk, (uint32_t)keys[e->value].scan & 0x7Fu);
         else if (e->kind == SHOT) g_shots++;
         else if (e->kind == FILM) g_film_until = g_now + e->value * 1000ull;

@@ -4,13 +4,12 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Core's tables (its exports GObjObjects and FName::Names) and the fields of Unreal 400's objects that are read here. */
-enum { OBJECTS = 0x1029BC80, NAMES = 0x10293848, OBJECT_OUTER = 0x18, OBJECT_NAME = 0x20, OBJECT_CLASS = 0x24, NAME_TEXT = 12, CLASS_DEFAULTS = 0x4D4, ACTOR_LIFE_SPAN = 0x44, CLIENT_BRIGHTNESS = 0x6C,
-       SAVE_GAME = 0x1030336E, LEVEL_TICK = 0x103010F5, LEVEL_SPAWNED = 0x104, SUPER = 0x28, PROPERTY_OFFSET = 0x48, LEVEL_PAUSER_LENGTH = 0x3D0 };
+enum { NAMES = 0x10293848, NAME_TEXT = 12, ACTOR_LIFE_SPAN = 0x44, CLIENT_BRIGHTNESS = 0x6C,             /* Core's FName::Names, and fields */
+       SAVE_GAME = 0x1030336E, LEVEL_TICK = 0x103010F5, LEVEL_SPAWNED = 0x104, LEVEL_PAUSER_LENGTH = 0x3D0 };
 #define LOOK_EVERY_US 1000000u
 #define SPLASH_SECONDS 1.0f
 
-static int is_named(uint32_t object, const char *name)
+int object_is_named(uint32_t object, const char *name)
 {
     const uint32_t entry = MEM32(MEM32(NAMES) + 4 * MEM32(object + OBJECT_NAME));
     if (!entry) return 0;
@@ -35,7 +34,7 @@ static void fix_splashes(int on)
     uint32_t splash = 0;
     for (uint32_t i = 0; i < count && !splash; i++) {
         const uint32_t o = MEM32(objects + 4 * i), class = o ? MEM32(o + OBJECT_CLASS) : 0;
-        if (class && is_named(o, "JazzWaterSplash") && is_named(class, "Class")) splash = o;
+        if (class && object_is_named(o, "JazzWaterSplash") && object_is_named(class, "Class")) splash = o;
     }
     if (!splash || MEM32(splash + CLASS_DEFAULTS + 4) < ACTOR_LIFE_SPAN + 4) return;
     if (!on) { change_life(MEM32(splash + CLASS_DEFAULTS), SPLASH_SECONDS, 0.0f); return; }
@@ -72,7 +71,7 @@ static void save_game(void)                    /* UGameEngine::SaveGame(slot) */
     recomp_lookup(SAVE_GAME)();
     if (g_fix_saves && g_ticking) drop_dead_actors(g_ticking);
 }
-recomp_func_t fixes_replaces(uint32_t va) { return va == SAVE_GAME ? save_game : va == LEVEL_TICK ? level_tick : NULL; }
+recomp_func_t fixes_replaces(uint32_t va) { return va == SAVE_GAME ? save_game : va == LEVEL_TICK ? level_tick : maps_replaces(va); }
 
 /* Looks again every second: a level change can throw the class away and load it anew. */
 void fixes_frame(void)
@@ -91,7 +90,7 @@ float fixes_light(void)
     const uint32_t objects = MEM32(OBJECTS), count = MEM32(OBJECTS + 4);
     for (uint32_t i = 0; i < count && !client; i++) {
         const uint32_t o = MEM32(objects + 4 * i), class = o ? MEM32(o + OBJECT_CLASS) : 0;
-        if (class && is_named(class, "WindowsClient")) client = o;
+        if (class && object_is_named(class, "WindowsClient")) client = o;
     }
     const float set = client ? MEMF(client + CLIENT_BRIGHTNESS) : 0.5f;
     return (1.0f + 2.0f * (set >= 0.0f && set <= 1.0f ? set : 0.5f)) / 1.5f;
@@ -107,9 +106,9 @@ int fixes_paused_volume(void)
     for (uint32_t i = 0; i < count; i++) {
         const uint32_t o = MEM32(objects + 4 * i), class = o ? MEM32(o + OBJECT_CLASS) : 0;
         if (!class) continue;
-        if (is_named(class, "LevelInfo")) paused |= MEM32(o + LEVEL_PAUSER_LENGTH) > 1;
-        if (is_named(o, "MusicVolume") && MEM32(o + OBJECT_OUTER) && is_named(MEM32(o + OBJECT_OUTER), "JazzPlayer")) property = o;
-        for (uint32_t c = class; c && !player; c = MEM32(c + SUPER)) if (is_named(c, "JazzPlayer")) player = o;
+        if (object_is_named(class, "LevelInfo")) paused |= MEM32(o + LEVEL_PAUSER_LENGTH) > 1;
+        if (object_is_named(o, "MusicVolume") && MEM32(o + OBJECT_OUTER) && object_is_named(MEM32(o + OBJECT_OUTER), "JazzPlayer")) property = o;
+        for (uint32_t c = class; c && !player; c = MEM32(c + SUPER)) if (object_is_named(c, "JazzPlayer")) player = o;
     }
     if (!g_config.fix_music || !paused || !property || !player) return -1;
     const float volume = MEMF(player + MEM32(property + PROPERTY_OFFSET));
@@ -122,6 +121,8 @@ const Fix fixes[] = {
       "; Turn this off if you want no music: with it on, a volume of 0 lasts until the next start.\n" },
     { "SaveGames", &g_fix_saves, 1, 1, "Saved games", { "Saving no longer ends the game, and", "loading works." },
       "; Saving no longer ends the game, and saved games can be loaded. In the original neither works.\n" },
+    { "BrokenMaps", &g_fix_maps, 1, 0, "Broken maps", { "Maps without a starting place start, and", "one with too much in view does not crash." },
+      "; Maps without a starting place for the player can be played, and one with too much in view no longer crashes.\n" },
     { "WaterSplashes", &g_config.fix_splashes, 0, 0, "Short water splashes", { "Splashes go away after a second. Without", "this a level gets slower and slower." },
       "; Water splashes go away after a second. The original keeps every one, so a level gets slower the longer it runs.\n" },
     { "OpenGL", &g_config.opengl, 0, 1, "OpenGL", { "Draw with the graphics card: smoother and", "faster." },

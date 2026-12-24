@@ -147,6 +147,7 @@ static int list_place(int *x, int *y, int *w, int *h)
 const unsigned *panel_picture(int width, int height, int *w, int *h)
 {
     if (!g_root || !g_pixels || !g_scale || !hle_is_window(g_root)) return NULL;
+    if (colour_is_open()) return colour_picture(width, height, w, h);
     const int wide = g_w + 2 * EDGE, high = g_h + TITLE_H + 2 * EDGE;
     if (wide * g_scale > width || high * g_scale > height) return NULL;
     *w = wide * g_scale, *h = high * g_scale;
@@ -189,6 +190,7 @@ void panel_mouse(uint32_t message, int x, int y)
         hle_input_mouse(message, x, y);
         return;
     }
+    if (colour_is_open()) { colour_mouse(message, x - gl, y - gt); return; }
     const int px = x - gl - g_x, py = y - gt - g_y;
     const int cx = (px < 0 ? px - g_scale + 1 : px) / g_scale - EDGE, cy = (py < 0 ? py - g_scale + 1 : py) / g_scale - EDGE - TITLE_H;
     if (list_place(&lx, &ly, &lw, &lh)) {

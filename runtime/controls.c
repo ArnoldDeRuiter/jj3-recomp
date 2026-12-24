@@ -414,10 +414,15 @@ static void c_Edit(void)
 
 /* ---- the button ---- */
 
+static uint32_t g_clicked;
+uint32_t control_clicked(void) { return g_clicked; }
+void control_click(uint32_t button) { hle_post_message(hle_window_parent(button), WM_COMMAND, window_long(button, GWL_ID) & 0xFFFFu, button); }
+
 static void c_Button(void)
 {
     const uint32_t window = A32(0), m = A32(1), style = window_long(window, GWL_STYLE) & 0xFu;
     if (leaves(m, A32(2))) RET(0, 4);
+    if (m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK || m == WM_KEYDOWN) g_clicked = window;
     if (m == WM_LBUTTONDBLCLK) { their("hle.Button", window, WM_LBUTTONDOWN, A32(2), A32(3)); RET(0, 4); }
     if (m != WM_PAINT) { theirs("hle.Button"); return; }
     const Paint p = paint_begin(window);
@@ -557,11 +562,4 @@ static void c_ComboBox(void)
     theirs("hle.ComboBox");
 }
 
-/* Only the editor's settings have colours: the window to choose one answers that nothing was chosen. */
-static void c_ChooseColorA(void)
-{
-    fprintf(stderr, "[note] the window to choose a colour is not done; JAZZ3D.ini in the save folder has the colours\n");
-    RET(0, 1);
-}
-
-const win32hle_shim control_shims[] = { { "ChooseColorA", c_ChooseColorA }, { "hle.ListBox", c_ListBox }, { "hle.Edit", c_Edit }, { "hle.Button", c_Button }, { "hle.ComboBox", c_ComboBox }, { NULL, NULL } };
+const win32hle_shim control_shims[] = { { "hle.ListBox", c_ListBox }, { "hle.Edit", c_Edit }, { "hle.Button", c_Button }, { "hle.ComboBox", c_ComboBox }, { NULL, NULL } };

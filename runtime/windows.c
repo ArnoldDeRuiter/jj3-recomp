@@ -126,6 +126,6 @@ void windows_screen_opened(void)
     mouse_init();
     pad_init();
     hle_screen_cursor_hook = panel_open;
-    if (!g_config.no_fixes) menu_init();
+    menu_init();
     g_gdi_shown = hle_gdi_window_hook, hle_gdi_window_hook = gdi_shown;
 }

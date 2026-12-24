@@ -71,6 +71,7 @@ start right away. A `local.mk` with `GAME = /path/to/your/jj3` saves typing it.
 |---|---|---|
 | `MusicVolume=on` | a music volume of 0 starts at 160, and closing the game in a menu no longer saves half the volume; turn it off if you want no music | on |
 | `SaveGames=on` | saving no longer ends the game, and saved games can be loaded; neither works in the original | on |
+| `BrokenMaps=on` | the map `tomswamp` can be played, `Autoplay` opens the title and `JRocket2Alec` no longer crashes | on |
 | `WaterSplashes=on` | water splashes go away after a second, so a level does not get slower the longer it runs | off |
 | `OpenGL=on` | draws with the graphics card | off |
 | `OpenGLBrightness=on` | the Brightness option works with OpenGL as it does without | on |
