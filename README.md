@@ -23,6 +23,8 @@ The same is done for [the first game](https://github.com/ArnoldDeRuiter/jj1-reco
 | Menu sounds | yes |
 | Music | yes: the patch ships it at volume 0, which starts at 160 in your save folder; see [Fixes](#fixes) |
 | Starting a game | yes: walking, jumping, turning and strafing in the first level work, and the mouse turns the view |
+| Saved games | yes, with the [fix](#fixes) that is on by default |
+| Controller | yes: play and menus; see [Controller](#controller) |
 | Graphics | OpenGL on the graphics card with `make jj3-opengl` (recommended on Ubuntu and Windows), or Unreal's software renderer with `make jj3`; see [Graphics](#graphics) |
 | Comparison with the original in Wine | first level start: 78% of pixels identical, 98% within 8 levels; the rest moves |
 | Other targets | Raspberry Pi, Windows, the webOS TV and the browser play the first level the same as Ubuntu, to the byte (under qemu, Wine and Chrome here); macOS and Switch build, untried. OpenGL draws on Ubuntu, Windows (Wine), the Raspberry Pi (qemu) and in Chrome; the TV and Switch builds have it, untried |
@@ -63,16 +65,36 @@ start right away. A `local.mk` with `GAME = /path/to/your/jj3` saves typing it.
 
 `fixes.ini` in `~/.local/share/jazz-recompiled/jj3/` switches the changes to the original on or off. The first start writes it.
 
-**F10** opens a menu in the game that changes the same file: the arrow keys choose, Enter switches, F10 or Esc closes. The water splashes and the OpenGL brightness change at once, the music volume and OpenGL at the next start. The game goes on behind the menu; open its own menu with Esc first to pause it.
+**F10** opens a menu in the game that changes the same file: the arrow keys choose, Enter switches, F10 or Esc closes. The water splashes and the OpenGL brightness change at once, the music volume, the saved games and OpenGL at the next start. The game goes on behind the menu; open its own menu with Esc first to pause it.
 
 | Line | Does | Default |
 |---|---|---|
 | `MusicVolume=on` | a music volume of 0 starts at 160, and closing the game in a menu no longer saves half the volume; turn it off if you want no music | on |
+| `SaveGames=on` | saving no longer ends the game, and saved games can be loaded; neither works in the original | on |
 | `WaterSplashes=on` | water splashes go away after a second, so a level does not get slower the longer it runs | off |
 | `OpenGL=on` | draws with the graphics card | off |
 | `OpenGLBrightness=on` | the Brightness option works with OpenGL as it does without | on |
 
 `--no-fixes` starts once without any of them, and without the menu.
+
+## Controller
+
+Any controller that SDL knows works, also when plugged in later.
+
+| Button | In play | In menus |
+|---|---|---|
+| Left stick | walk and strafe | choose |
+| Right stick | turn and look | |
+| A | jump | Enter |
+| B | duck | back |
+| X | use the item | space |
+| Y | next cell | |
+| D-pad | choose a weapon | choose |
+| LB, RB | previous, next weapon | Page Up, Page Down |
+| LT, RT | right, left mouse button | RT: Enter |
+| Right stick pressed | inventory | |
+| Start | the game's menu | back |
+| Back | the [fixes](#fixes) menu | the fixes menu |
 
 ## Graphics
 

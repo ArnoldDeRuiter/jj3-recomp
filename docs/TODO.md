@@ -5,7 +5,7 @@
 Bug fixes and changes on top of the original go in a menu where each one can be switched on or off, and every one is off when comparing with the original. Each fix is separate, says what it changes and why, and never touches the game folder.
 
 - [x] A settings file: `fixes.ini` in the save folder (decisions §16), with the music volume, the water splashes and OpenGL.
-- [x] A menu on a key in the game that changes the same file: F10 (decisions §16). It needs a keyboard, so not yet with a TV remote or a Switch controller.
+- [x] A menu on a key in the game that changes the same file: F10 (decisions §16). Also on a controller's Back button and the red button of the TV remote (decisions §19).
 - [x] **Music volume.** The patch ships `JAZZ3D.ini` with `MusicVolume=0` and its ReadMe lists the volume not saving. `MusicVolume=on` in `fixes.ini`, the default, starts a volume of 0 at 160 (decisions §9).
   - [x] Why the volume does not save: a menu halves it on disk, and a game that ends there keeps the half (decisions §9). Corrected when the window closes.
 - [x] **Water splashes that never go away.** `JazzWaterSplash` has no life span, so jvillage slows down by the minute (decisions §14). `WaterSplashes=on` in `fixes.ini` or `--fix-splashes` corrects it.
@@ -28,8 +28,11 @@ Bug fixes and changes on top of the original go in a menu where each one can be 
 - [x] **Closing the window** did nothing, nor did a SIGTERM with OpenGL: the close went to a hidden window, and Unreal's shutdown lacked a function (decisions §15).
 - [x] **Live play in the browser** hung the page: only headless runs had worked (decisions §17).
 - [x] **Options > Advanced ended the game** in every renderer: it opens Unreal's own Windows settings window, whose list failed (`Result!=LB_ERR`, `Window.h` line 2904). The window now works and is drawn over the game's picture (decisions §18).
-  - [ ] Its "..." button for the level editor's colours opens nothing: Windows' own window to choose a colour is not done. The colours are in `JAZZ3D.ini`.
-- [ ] A whole level played through. Fifteen minutes of random keys (three seeds) now run without a fault (decisions §13).
+  - Its "..." button for the level editor's colours opens nothing, on purpose: only the level editor uses them, and red, green and blue can be typed.
+- [x] **A controller** plays the game and works all its menus (decisions §19). Checked with SDL's virtual controller on Ubuntu; a real one, the TV and the Switch are untried.
+- [x] **Saving ended the game, and loading never worked**, both in the original too: `SaveGames` in `fixes.ini`, on by default (decisions §20).
+- [ ] A whole level played through to its end. Random play runs in every map that has a starting place (27 of 29), for 25 seconds each (decisions §21).
+  - [ ] `JRocket2Alec.unr`, a leftover copy of a rocket level, can crash: more surfaces in view than the original's renderer has room for (decisions §21).
 - [x] **Frames get slower the longer a level runs**, even standing still: the original's own bug, a splash actor that is never destroyed (decisions §14). The correction is in the list of the fixes menu.
 - [x] Other targets: Raspberry Pi, Windows, webOS and the browser give the same pictures and sound as Ubuntu (`make targets`, decisions §12).
   - [ ] macOS and Switch build but cannot run here: on Captain's hardware checklist. The Switch build has not been tried with JJ3's memory needs.

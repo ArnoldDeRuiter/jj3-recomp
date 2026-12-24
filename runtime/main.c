@@ -2,6 +2,9 @@
 #define SDL_MAIN_HANDLED
 #include "machine.h"
 #include "panel.h"
+#include "fixes.h"
+#include "pad.h"
+#include "files.h"
 #include "gles.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -155,6 +158,15 @@ static void fix_music(void)
     fprintf(stderr, "[fix] music volume raised from 0 to 160 in the save folder's JAZZ3D.ini\n");
 }
 
+/* Unreal takes "..\\Save\\Save1.usa" for a map called ".." and a place in it; a name with a drive stays whole (decisions §20). */
+static void fix_save_path(void)
+{
+    static const char own[] = "../Save", whole[] = "C:\\Save";
+    char path[256] = "";
+    ini_get(g_config.save_dir, "Core.System", "SavePath", path);
+    if (!strcmp(path, g_fix_saves ? own : whole)) ini_set("Core.System", "SavePath", g_fix_saves ? whole : own);
+}
+
 int main(int argc, char **argv)
 {
     SDL_SetMainReady();
@@ -207,6 +219,7 @@ int main(int argc, char **argv)
     seed_settings();
     choose_renderer();
     fix_music();
+    fix_save_path();
     /* Unreal leaves Running.ini when a run did not end: next time it asks about safe mode in a dialog nobody can see. */
     char running[1100];
     snprintf(running, sizeof running, "%s/System/Running.ini", g_config.save_dir);
@@ -223,6 +236,7 @@ int main(int argc, char **argv)
     win32hle_register(panel_shims);
     win32hle_register(control_shims);
     win32hle_register(text_shims);
+    win32hle_register(file_shims);
     win32hle_register(module_shims);         /* the first answer to a name wins */
     win32hle_register(virtual_shims);
     win32hle_register(seh_shims);
@@ -230,6 +244,7 @@ int main(int argc, char **argv)
     win32hle_register(clock_shims);
     win32hle_register(sound_shims);
     win32hle_register(mouse_shims);
+    win32hle_register(pad_shims);
     win32hle_register(windows_shims);
     win32hle_register(gdi_shims);
     recomp_host_init();
@@ -238,6 +253,9 @@ int main(int argc, char **argv)
     hle_set_command_line(line);
     hle_on_exit = machine_exit;
     modules_load(program);                   /* a call nobody answers stops the game when it is made */
+#ifdef TARGET_WEBOS
+    SDL_SetHint("SDL_WEBOS_ACCESS_POLICY_KEYS_BACK", "true");      /* else the TV leaves the program on Back */
+#endif
     if (hle_screen_open(PROGRAM_TITLE, g_config.fullscreen, !g_config.window)) return 1;
     windows_screen_opened();
     g_show = hle_dd_primary_hook;

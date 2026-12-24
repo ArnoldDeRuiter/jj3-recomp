@@ -88,7 +88,7 @@ set_source_files_properties(${layer}/ddraw.c PROPERTIES COMPILE_DEFINITIONS nano
 set_source_files_properties(${layer}/screen.c PROPERTIES COMPILE_DEFINITIONS "SDL_SetWindowMouseRect=mouse_window_rect;hle_input_mouse=panel_mouse")
 set_source_files_properties(${layer}/user32.c PROPERTIES COMPILE_DEFINITIONS win32hle_register=user32_register)
 
-add_executable(${id} main.c modules.c seh.c garbage.c unicode.c time.c clock.c sound.c script.c windows.c virtual.c fixes.c menu.c letters.c panel.c controls.c mouse.c opengl32.c opengl32_calls.c gles.c $<TARGET_OBJECTS:gen> $<TARGET_OBJECTS:layer>)
+add_executable(${id} main.c modules.c seh.c garbage.c unicode.c time.c clock.c sound.c script.c windows.c virtual.c fixes.c menu.c letters.c panel.c controls.c mouse.c pad.c files.c opengl32.c opengl32_calls.c gles.c $<TARGET_OBJECTS:gen> $<TARGET_OBJECTS:layer>)
 target_include_directories(${id} PRIVATE ${headers})
 target_compile_options(${id} PRIVATE -Wall -Wextra -Werror -O2 -fno-strict-aliasing)
 if(JAZZ_TARGET MATCHES "^(raspberrypi|webos|switch|wasm)$")
@@ -101,6 +101,7 @@ target_compile_options(gdi PRIVATE -w -O2 -fno-strict-aliasing)
 target_link_libraries(${id} PRIVATE gdi ${JAZZ_SDL} Threads::Threads m)
 
 if(JAZZ_TARGET STREQUAL "webos")
+  target_compile_definitions(${id} PRIVATE TARGET_WEBOS=1)
   # On a 32-bit host a guest address is a host address: the program loads high, so the game's 0x400000 is free.
   set_target_properties(gen layer gdi ${id} PROPERTIES POSITION_INDEPENDENT_CODE ON)
   target_link_options(${id} PRIVATE -pie -Wl,--wrap=hle_vm_reserve)

@@ -11,7 +11,8 @@ uint64_t machine_rdtsc(void);
 #define __rdtsc machine_rdtsc
 
 #if defined(RECOMP_GENERATED_CODE)
-/* A body's exception frame, if it has one: a tail call pops it first, as the RECOMP_EH_LEAVE after the call never runs. */
+/* A body's exception frame, if it has one: a tail call pops it first, as the RECOMP_EH_LEAVE after the call never runs. A jump to another piece of the same function keeps it, or a catch there could not come back. */
+int seh_keeps(recomp_ehframe_t *f);
 static recomp_ehframe_t *const _ehf_live __attribute__((unused)) = 0;
 #undef RECOMP_EH_FRAME
 #define RECOMP_EH_FRAME(off_, list_)                                          \
@@ -25,11 +26,12 @@ static recomp_ehframe_t *const _ehf_live __attribute__((unused)) = 0;
     if (setjmp(_ehf.jb)) { RECOMP_REGS_IN(); _flag_k = FK_NONE; RECOMP_X87_CLEAR(); \
                            _itail_tgt = _ehf.resume; goto _ljump; }
 #undef RECOMP_TAIL_CALL
+#define SEH_LEAVE(fn) if (_ehf_live) { const int _kept = seh_keeps(_ehf_live); if (_kept) (fn)(); recomp_eh_pop(_ehf_live); if (_kept) return; }
 #if defined(__clang__) && defined(__has_attribute) && __has_attribute(musttail)
-#define RECOMP_TAIL_CALL(fn) { if (_ehf_live) recomp_eh_pop(_ehf_live); __attribute__((musttail)) return (fn)(); }
+#define RECOMP_TAIL_CALL(fn) { SEH_LEAVE(fn) __attribute__((musttail)) return (fn)(); }
 #else
 /* The registers are out already, so return right after: gcc makes that a jump, and a loop across a split body keeps the host stack flat. */
-#define RECOMP_TAIL_CALL(fn) { if (_ehf_live) recomp_eh_pop(_ehf_live); (fn)(); return; }
+#define RECOMP_TAIL_CALL(fn) { SEH_LEAVE(fn) (fn)(); return; }
 #endif
 #endif
 

@@ -1,5 +1,6 @@
 # The first level from its start: a picture, walk forward, jump, turn, strafe, pictures in between; the sound all along.
 # Then Options > Advanced: open Display, change CurvedSurfaces in its list and MinDesiredFrameRate by typing, close it.
+# Then with a controller: back, save the game, walk on, load it again.
 2000:shot,
 2500:w*2000,4500:shot,
 5000:space,5300:shot,
@@ -8,4 +9,8 @@
 9200:esc,9900:down,10200:down,10500:down,10800:down,11200:enter,12900:enter,
 13600:at=100/54,13700:lmb,13850:lmb,14200:at=300/102,14300:lmb,14500:at=564/102,14600:lmb,14800:shot,
 14900:at=300/118,15000:lmb,15200:at=300/134,15300:lmb,15500:3,15600:enter,15900:shot,
-16000:esc,16300:shot,16400:end
+16000:esc,16300:shot,
+16400:pad=b,17300:pad=up,17500:pad=up,17700:pad=a,18900:pad=down,19000:pad=down,19200:pad=down,19400:pad=down,19600:pad=a,
+20400:stick=0/-100/60/0,20900:stick=0/0/0/0,21000:shot,
+21100:pad=start,22000:pad=down,22200:pad=down,22400:pad=a,23600:pad=down,23800:pad=down,24000:pad=down,24200:pad=down,24400:pad=down,24600:shot,24700:pad=a,
+25600:shot,25700:end

@@ -1,6 +1,7 @@
 /* Mouse look: the game takes the mouse, reads each move from its window's centre and puts the cursor back there. */
 #include "machine.h"
 #include "host.h"
+#include "pad.h"
 #include <SDL.h>
 #include <string.h>
 
@@ -9,6 +10,8 @@ static int g_taken, g_relative;                 /* the game clips the cursor to 
 static int g_dx, g_dy, g_buttons;               /* what SDL reported since the last look, for the game's thread */
 static uint32_t g_button[BUTTONS];
 static uint32_t g_moved_at;                     /* a move the game has not answered with SetCursorPos yet */
+
+int mouse_taken(void) { return g_taken; }
 
 static recomp_func_t original(const char *name)
 {

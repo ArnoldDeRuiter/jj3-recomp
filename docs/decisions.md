@@ -111,7 +111,7 @@ Changes to the original are switches in `fixes.ini` in the save folder, one `Nam
 - `--fix-splashes` and `--opengl` turn a fix on whatever the file says. `--no-fixes` does not read the file and corrects nothing by itself.
 - Scripted runs neither read nor write the file, so comparisons do not depend on what a player chose. They use the defaults.
 - With `--headless` the file's `OpenGL` is ignored, as there is no window to draw in.
-- F10 opens a menu of the switches (`runtime/menu.c`). It is drawn by the runtime with letters of its own into the game's picture, not with pcrecomp's popup menu, which needs a font on the system and SDL's renderer, so it cannot appear over OpenGL. While it is open the game gets no keys, but it does go on, as stopping it would also stop its sound mixing.
+- F10, a controller's Back button or the TV remote's red button opens a menu of the switches (`runtime/menu.c`). It is drawn by the runtime with letters of its own into the game's picture, not with pcrecomp's popup menu, which needs a font on the system and SDL's renderer, so it cannot appear over OpenGL. While it is open the game gets no keys, but it does go on, as stopping it would also stop its sound mixing.
 - The menu changes one word in the file and leaves the rest of it alone. `MusicVolume` and `OpenGL` are read at the start only, so for those it shows what the next start will use. In scripted runs `f10` opens it too, and nothing is written.
 
 ## 17. OpenGL ES and WebGL
@@ -134,3 +134,27 @@ Options > Advanced opens a real Windows window of Unreal's `Window.dll`: a list 
 - Compared with the original in Wine: the same groups, rows and controls. There the arrow keys do nothing until the first click; here they work at once, as a TV or a console may have no mouse.
 - Esc closes the window, which the original does not do. It closes when the key comes up, because the game reads the keys itself and would leave its own menu on the same press.
 - `make targets` opens the window, changes two settings and closes it on every target.
+
+## 19. Controllers
+
+`runtime/pad.c` reads a controller through SDL. While the game holds the mouse (play) the sticks and most buttons are the joystick that the game asks Windows for, so the bindings in its `User.ini` apply; the rest are keys and mouse buttons. Otherwise (the game's menu, the settings window, the F10 menu) the D-pad and left stick are the arrow keys, A is Enter and B is Esc.
+
+- The game looks for a joystick at the start only. In a window one is always reported, at rest until a controller is plugged in, so it can be plugged in later.
+- In scripted runs a joystick is reported only if the script uses `pad=` or `stick=`. Its presence alone changes what the companions in a level do, so pictures of a script with and one without cannot be compared.
+- On the webOS TV the remote's Back button is Esc and its red button F10.
+
+## 20. Saved games
+
+Saving and loading were both broken in the original; the patch's ReadMe lists them as still to fix. `SaveGames=on`, the default, corrects both.
+
+- **Loading:** Unreal reads `..\Save\Save1.usa` as a map called `..` and a place in it, and does not find it. A name that starts with a drive stays whole, so `SavePath` in the save folder's `JAZZ3D.ini` becomes `C:\Save`. Off puts `../Save` back.
+- **Saving:** it collects garbage in the middle of a level's tick. Actors that were destroyed in that tick are freed, but stay in the level's list of new actors, which is walked right after. The original in Wine also stops after saving. The runtime takes them out of the list when `SaveGame` returns (`runtime/fixes.c`), if a level's tick is running: a quick save (F6) comes from the keyboard between two ticks, when the list is a leftover of the last one.
+- **An error that the game catches could end the program,** for example a save that is not found. The lifter splits a large function into pieces, and the jump from one piece to the next dropped the function's exception frame, so the catch had nowhere to land. `runtime/seh.c` now keeps a frame that still belongs to the running function.
+- **The player's own copy:** pcrecomp reads and writes through the save folder, but moved and deleted files in the game folder. `runtime/files.c` replaces both: saves go to `Save` in the save folder, and a save that came with the copy is hidden by a new one, never deleted. Builds before this one wrote saves into the game folder.
+
+## 21. Every map
+
+Each of the 29 maps was loaded and played with random keys, controller input, saves and loads for 25 seconds, and jvillage for a minute with six seeds.
+
+- `Autoplay` and `tomswamp` have no starting place for a player. The original stops with the same error.
+- `JRocket2Alec` crashed once: the original's software renderer keeps the surfaces in view in a list with room for about 1050, does not check it, and this map showed 1053. The entries are all different, so it is the map and not a fault of the runtime. It is not corrected.

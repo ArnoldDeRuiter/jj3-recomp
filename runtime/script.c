@@ -1,12 +1,13 @@
 /* Keys, pictures and waits at set times, in the syntax docs/scripts.md describes; addresses here are whole 32-bit ones. */
 #include "machine.h"
 #include "panel.h"
+#include "pad.h"
 #include "fixes.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { RELEASE, PRESS, SHOT, FILM, POKE, WAIT, END, MOUSE, BUTTON, POINT };
+enum { RELEASE, PRESS, SHOT, FILM, POKE, WAIT, END, MOUSE, BUTTON, POINT, PAD, STICK };
 enum { WAIT_LIMIT_US = 60000000 };
 typedef struct { uint64_t at; int kind, order, bytes; uint32_t value; uint8_t data[8]; } Event;
 static Event *g_events;
@@ -18,7 +19,7 @@ static const struct { const char *name; int scan; uint8_t vk; } keys[] = {
         { "enter", 0x1C, 0x0D }, { "space", 0x39, 0x20 }, { "esc", 0x01, 0x1B }, { "up", 0xE048, 0x26 }, { "down", 0xE050, 0x28 },
         { "left", 0xE04B, 0x25 }, { "right", 0xE04D, 0x27 }, { "ctrl", 0x1D, 0x11 }, { "alt", 0x38, 0x12 }, { "tab", 0x0F, 0x09 },
         { "shift", 0x2A, 0x10 }, { "y", 0x15, 'Y' }, { "n", 0x31, 'N' }, { "p", 0x19, 'P' }, { "f1", 0x3B, 0x70 }, { "f2", 0x3C, 0x71 },
-        { "f3", 0x3D, 0x72 }, { "f10", 0x44, 0x79 }, { "1", 2, '1' }, { "2", 3, '2' }, { "3", 4, '3' }, { "4", 5, '4' },
+        { "f3", 0x3D, 0x72 }, { "f6", 0x40, 0x75 }, { "f7", 0x41, 0x76 }, { "f10", 0x44, 0x79 }, { "1", 2, '1' }, { "2", 3, '2' }, { "3", 4, '3' }, { "4", 5, '4' },
         { "w", 0x11, 'W' }, { "a", 0x1E, 'A' }, { "s", 0x1F, 'S' }, { "d", 0x20, 'D' } };
 
 static void bad(const char *item) { fprintf(stderr, "script: bad item at %s\n", item); exit(2); }
@@ -88,6 +89,15 @@ void script_init(void)
             int x, y;
             if (sscanf(name + 3, "%d/%d", &x, &y) != 2) bad(name);
             add(ms, POINT, (uint32_t)(uint16_t)(int16_t)x | (uint32_t)(uint16_t)(int16_t)y << 16);
+        } else if (n > 4 && !memcmp(name, "pad=", 4)) {              /* pad=NAME: a controller's button, held like a key */
+            const int b = pad_named(name + 4, n - 4);
+            if (b < 0) bad(name);
+            add(ms, PAD, (uint32_t)b << 1 | 1), add(ms + hold, PAD, (uint32_t)b << 1);
+        } else if (n > 6 && !memcmp(name, "stick=", 6)) {            /* stick=LX/LY/RX/RY: both sticks, in percent, until the next one */
+            int way[4];
+            if (sscanf(name + 6, "%d/%d/%d/%d", way, way + 1, way + 2, way + 3) != 4) bad(name);
+            pad_script_stick(0, 0);
+            for (int k = 0; k < 4; k++) { if (abs(way[k]) > 100) bad(name); add(ms, STICK, (uint32_t)k << 8 | (uint8_t)way[k]); }
         } else if (n == 3 && (!memcmp(name, "lmb", 3) || !memcmp(name, "rmb", 3))) {   /* a mouse button, held like a key */
             const uint32_t down = *name == 'l' ? 0x201u : 0x204u;                       /* WM_LBUTTONDOWN, WM_RBUTTONDOWN */
             add(ms, BUTTON, down), add(ms + hold, BUTTON, down + 1);
@@ -114,6 +124,8 @@ void script_run(void)
         else if (e->kind == FILM) g_film_until = g_now + e->value * 1000ull;
         else if (e->kind == POKE) memcpy(hle_ptr(e->value), e->data, (size_t)e->bytes);
         else if (e->kind == END) machine_exit(0);
+        else if (e->kind == PAD) pad_script((int)(e->value >> 1), e->value & 1);
+        else if (e->kind == STICK) pad_script_stick((int)(e->value >> 8), (int8_t)(uint8_t)e->value);
         else if (e->kind == MOUSE) {
             over_window();
             mouse_move((int16_t)(e->value & 0xFFFFu), (int16_t)(e->value >> 16));

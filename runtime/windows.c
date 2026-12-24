@@ -2,6 +2,7 @@
 #include "machine.h"
 #include "fixes.h"
 #include "panel.h"
+#include "pad.h"
 #include <stdio.h>
 #include <pthread.h>
 #include <string.h>
@@ -106,7 +107,7 @@ const win32hle_shim windows_shims[] = { SHIM(ExcludeClipRect), SHIM(ExtTextOutA)
 /* A thread of the game's own that waits for messages must not draw: an OpenGL context belongs to the window's thread. */
 pthread_t g_window_thread;
 static void (*g_gdi_shown)(void);
-static void pump(void) { if (pthread_equal(pthread_self(), g_window_thread)) hle_screen_pump(), mouse_pump(); }
+static void pump(void) { if (pthread_equal(pthread_self(), g_window_thread)) hle_screen_pump(), mouse_pump(), pad_pump(); }
 static void gdi_shown(void)
 {
     if (!pthread_equal(pthread_self(), g_window_thread) || !g_gdi_shown) return;
@@ -123,6 +124,7 @@ void windows_screen_opened(void)
     g_window_thread = pthread_self();
     hle_set_pump_hook(pump);
     mouse_init();
+    pad_init();
     hle_screen_cursor_hook = panel_open;
     if (!g_config.no_fixes) menu_init();
     g_gdi_shown = hle_gdi_window_hook, hle_gdi_window_hook = gdi_shown;

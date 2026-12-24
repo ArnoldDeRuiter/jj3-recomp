@@ -60,6 +60,8 @@ const unsigned *menu_picture(int width, int height, int *w, int *h)
     return g_panel;
 }
 
+int menu_is_open(void) { return g_open; }
+
 void menu_draw(void)
 {
     const uint8_t *pixels;
@@ -91,6 +93,14 @@ int menu_key(unsigned vk, int down)
 /* The window's keys come as SDL's: those the menu knows, as Windows' codes; any other is only kept from the game while it is open. */
 static int window_key(int scancode, int down)
 {
+#ifdef TARGET_WEBOS
+    static const struct { int scancode; uint8_t vk, scan; } remote[] = { { 482, VK_ESC, 0x01 }, { 486, VK_F10_KEY, 0x44 } };       /* Back, and red for the fixes menu */
+    for (size_t k = 0; k < sizeof remote / sizeof *remote; k++) {
+        if (remote[k].scancode != scancode) continue;
+        if (g_config.no_fixes || !menu_key(remote[k].vk, down)) hle_input_key(down, remote[k].vk, remote[k].scan);
+        return 1;
+    }
+#endif
     static const struct { int scancode; unsigned vk; } keys[] = { { SDL_SCANCODE_F10, VK_F10_KEY }, { SDL_SCANCODE_ESCAPE, VK_ESC }, { SDL_SCANCODE_UP, VK_UP_KEY },
             { SDL_SCANCODE_DOWN, VK_DOWN_KEY }, { SDL_SCANCODE_LEFT, VK_LEFT_KEY }, { SDL_SCANCODE_RIGHT, VK_RIGHT_KEY }, { SDL_SCANCODE_RETURN, VK_ENTER },
             { SDL_SCANCODE_KP_ENTER, VK_ENTER }, { SDL_SCANCODE_SPACE, VK_SPACEBAR }, { SDL_SCANCODE_BACKSPACE, VK_BACK_KEY } };

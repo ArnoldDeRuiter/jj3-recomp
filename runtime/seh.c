@@ -1,6 +1,7 @@
 /* Structured exceptions over the guest's own handler chain at fs:[0]: the game's MSVCRT does C++ throw and catch itself. */
 #include "machine.h"
 #include "modules.h"
+#include "fixes.h"
 #include <setjmp.h>
 #include <stdio.h>
 #include <string.h>
@@ -9,6 +10,7 @@
 #define UNWINDING 2u
 #define EXIT_UNWIND 4u
 #define NESTED 0x10u
+#define FRAME_REACH 64u                    /* a body's frame starts within so many bytes of its ebp, and frames further up lie higher */
 #define SYSTEM_HANDLER 0x7EFF0000u          /* the system's own record around each handler it calls: no guest code */
 
 uint32_t g_join_entry;
@@ -23,6 +25,15 @@ void recomp_eh_pop(recomp_ehframe_t *f)
 {
     for (recomp_ehframe_t *p = t_frames; p; p = p->prev)
         if (p == f) { t_frames = f->prev; return; }
+}
+
+/* The guest function is still running in this frame, and no frame further up the host stack can take its catches: a loop across its pieces keeps one, not one each time round. */
+int seh_keeps(recomp_ehframe_t *f)
+{
+    if (!f->resume_at || f->entry_esp != g_ebp + f->off) return 0;
+    for (const recomp_ehframe_t *p = f->prev; p && p->entry_esp <= g_ebp + FRAME_REACH; p = p->prev)
+        if (p->resume_at && p->entry_esp == g_ebp + p->off && *p->resume_at == *f->resume_at) return 0;
+    return 1;
 }
 
 recomp_ehframe_t *recomp_eh_owner(uint32_t esp)
@@ -43,7 +54,7 @@ void recomp_eh_resume(recomp_ehframe_t *f, uint32_t resume)
 
 static recomp_ehframe_t *frame_resuming(uint32_t va)
 {
-    for (recomp_ehframe_t *f = t_frames; f; f = f->prev) {
+    for (recomp_ehframe_t *f = t_frames; f && f->entry_esp <= g_ebp + FRAME_REACH; f = f->prev) {
         if (!f->resume_at || f->entry_esp != g_ebp + f->off) continue;
         for (const uint32_t *r = f->resume_at; *r; r++)
             if (*r == va) return f;
@@ -67,7 +78,7 @@ static recomp_func_t lookup_cached(uint32_t va)
 {
     const uint32_t slot = (va ^ (va >> 16)) & ((1u << 16) - 1);
     if (g_lookup[slot].va == va && g_lookup[slot].fn) return g_lookup[slot].fn;
-    const recomp_func_t replaced = garbage_replaces(va), fn = replaced ? replaced : recomp_lookup(va);
+    const recomp_func_t collector = garbage_replaces(va), replaced = collector ? collector : fixes_replaces(va), fn = replaced ? replaced : recomp_lookup(va);
     if (fn) g_lookup[slot].va = va, g_lookup[slot].fn = fn;
     return fn;
 }

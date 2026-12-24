@@ -6,7 +6,7 @@
 
 /* Core's tables (its exports GObjObjects and FName::Names) and the fields of Unreal 400's objects that are read here. */
 enum { OBJECTS = 0x1029BC80, NAMES = 0x10293848, OBJECT_OUTER = 0x18, OBJECT_NAME = 0x20, OBJECT_CLASS = 0x24, NAME_TEXT = 12, CLASS_DEFAULTS = 0x4D4, ACTOR_LIFE_SPAN = 0x44, CLIENT_BRIGHTNESS = 0x6C,
-       SUPER = 0x28, PROPERTY_OFFSET = 0x48, LEVEL_PAUSER_LENGTH = 0x3D0 };
+       SAVE_GAME = 0x1030336E, LEVEL_TICK = 0x103010F5, LEVEL_SPAWNED = 0x104, SUPER = 0x28, PROPERTY_OFFSET = 0x48, LEVEL_PAUSER_LENGTH = 0x3D0 };
 #define LOOK_EVERY_US 1000000u
 #define SPLASH_SECONDS 1.0f
 
@@ -45,6 +45,34 @@ static void fix_splashes(int on)
         if (o && MEM32(o + OBJECT_CLASS) == splash) change_life(o, 0.0f, SPLASH_SECONDS);
     }
 }
+
+/* Saving collects garbage in the middle of a level's tick, and the level's list of actors new in that tick, { actor, next }, keeps those that are gone (decisions §20). */
+static void drop_dead_actors(uint32_t level)
+{
+    const uint32_t objects = MEM32(OBJECTS), count = MEM32(OBJECTS + 4);
+    for (uint32_t at = level + LEVEL_SPAWNED; MEM32(at);) {
+        const uint32_t link = MEM32(at), actor = MEM32(link);
+        uint32_t i = 0;
+        while (i < count && MEM32(objects + 4 * i) != actor) i++;
+        if (i < count) at = link + 4; else MEM32(at) = MEM32(link + 4);
+    }
+}
+
+int g_fix_saves;
+static uint32_t g_ticking;                     /* the level whose tick runs; at other times its list is only a leftover, as for a quick save from the keyboard */
+static void level_tick(void)                   /* ULevel::Tick(type, seconds) */
+{
+    g_ticking = g_ecx;
+    recomp_lookup(LEVEL_TICK)();
+    g_ticking = 0;
+}
+
+static void save_game(void)                    /* UGameEngine::SaveGame(slot) */
+{
+    recomp_lookup(SAVE_GAME)();
+    if (g_fix_saves && g_ticking) drop_dead_actors(g_ticking);
+}
+recomp_func_t fixes_replaces(uint32_t va) { return va == SAVE_GAME ? save_game : va == LEVEL_TICK ? level_tick : NULL; }
 
 /* Looks again every second: a level change can throw the class away and load it anew. */
 void fixes_frame(void)
@@ -92,6 +120,8 @@ const Fix fixes[] = {
     { "MusicVolume", &g_config.fix_music, 1, 1, "Music volume", { "Music at volume 0 starts at 160.", "Turn this off if you want no music." },
       "; Music at volume 0 starts at 160. The patch ships it at 0, and the game can save 0 again by itself.\n"
       "; Turn this off if you want no music: with it on, a volume of 0 lasts until the next start.\n" },
+    { "SaveGames", &g_fix_saves, 1, 1, "Saved games", { "Saving no longer ends the game, and", "loading works." },
+      "; Saving no longer ends the game, and saved games can be loaded. In the original neither works.\n" },
     { "WaterSplashes", &g_config.fix_splashes, 0, 0, "Short water splashes", { "Splashes go away after a second. Without", "this a level gets slower and slower." },
       "; Water splashes go away after a second. The original keeps every one, so a level gets slower the longer it runs.\n" },
     { "OpenGL", &g_config.opengl, 0, 1, "OpenGL", { "Draw with the graphics card: smoother and", "faster." },
@@ -155,7 +185,7 @@ void fixes_read(void)
     char path[1100], line[512], name[64], value[64];
     int seen[SWITCHES] = { 0 };
     if (g_config.no_fixes) return;
-    if (g_clock_virtual) { g_config.fix_music = g_config.fix_brightness = g_next_start[0] = 1; return; }
+    if (g_clock_virtual) { for (int k = 0; k < SWITCHES; k++) g_next_start[k] |= fixes[k].on, *fixes[k].to |= fixes[k].on; return; }
     ini_path(path, sizeof path);
     FILE *f = fopen(path, "r");
     const int fresh = !f;
