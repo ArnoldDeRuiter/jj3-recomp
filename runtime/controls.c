@@ -546,8 +546,9 @@ static void c_ComboBox(void)
             const int chosen = (int)combo(window, 0x147, 0, 0), n = chosen < 0 ? 0 : combo_text(window, (uint32_t)chosen, s, sizeof s);
             draw_box(&p.to, p.x, p.y, p.w, p.h, WHITE);
             draw_text(&p.to, p.x + 2, p.y + (p.h - TEXT_HEIGHT) / 2, s, n, BLACK);
-            draw_box(&p.to, p.x + p.w - BAR, p.y, BAR, p.h, FACE), frame(&p.to, p.x + p.w - BAR, p.y, BAR, p.h, WHITE, SHADE);
-            arrow(&p.to, p.x + p.w - BAR + 4, p.y + p.h / 2 - 1, 0);
+            const int seen = p.x + p.w - p.to.left, wide = seen < 2 * BAR ? seen : BAR, x = p.x + p.w - wide;       /* Unreal shows little more than the button */
+            draw_box(&p.to, x, p.y, wide, p.h, FACE), frame(&p.to, x, p.y, wide, p.h, WHITE, SHADE);
+            arrow(&p.to, x + (wide - 5) / 2, p.y + p.h / 2 - 1, 0);
         }
         paint_end(window, &p);
         RET(0, 4);
