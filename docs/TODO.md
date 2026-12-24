@@ -36,4 +36,4 @@ Bug fixes and changes on top of the original go in a menu where each one can be 
 - [x] **Frames get slower the longer a level runs**, even standing still: the original's own bug, a splash actor that is never destroyed (decisions §14). The correction is in the list of the fixes menu.
 - [x] Other targets: Raspberry Pi, Windows, webOS and the browser give the same pictures and sound as Ubuntu (`make targets`, decisions §12).
   - [ ] macOS and Switch build but cannot run here: on Captain's hardware checklist. The Switch build has not been tried with JJ3's memory needs.
-  - [ ] Real TV and Pi speed: JJ3's software renderer is heavy; a smaller window may be needed there.
+  - [ ] Real TV and Pi speed: JJ3's software renderer is heavy, though a third faster since it uses the host's vectors (decisions §22); a smaller window may be needed there.

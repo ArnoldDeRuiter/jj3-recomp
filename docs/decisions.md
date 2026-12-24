@@ -158,3 +158,9 @@ Each of the 29 maps was loaded and played with random keys, controller input, sa
 
 - `Autoplay` and `tomswamp` have no starting place for a player. The original stops with the same error.
 - `JRocket2Alec` crashed once: the original's software renderer keeps the surfaces in view in a list with room for about 1050, does not check it, and this map showed 1053. The entries are all different, so it is the map and not a fault of the runtime. It is not corrected.
+
+## 22. MMX on the host's vectors
+
+The software renderer and the music mixer are MMX code: four values in one instruction. pcrecomp's helpers do them one after the other. `runtime/mmx.h` gives the lifted files of `SoftDrv` and `Galaxy` the same operations on SSE2 (also in the browser, as WebAssembly SIMD) or NEON, with the same bits; other hosts keep pcrecomp's. `make mmx-test` compares each one with pcrecomp's on two million random values.
+
+Nine seconds of jvillage at 640x480 on a laptop took 12.9 s of processor time before and 8.6 s after, of which a few percent come from a shorter search through the exception frames at each indirect call (`runtime/seh.c`). `-O2` for these files gave nothing on top. What is left is spread over the engine.
