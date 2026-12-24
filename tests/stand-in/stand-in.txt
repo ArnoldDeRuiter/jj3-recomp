@@ -1,0 +1,9 @@
+# The stand-in of tests/stand-in: its box goes right and down by key, and every press makes the bar at the top longer.
+200:shot,
+400:right*700,
+500:film*300,
+1300:down*500,
+1550:film*200,
+2000:up*200,
+2300:shot,
+2500:end

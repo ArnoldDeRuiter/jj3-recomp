@@ -28,6 +28,7 @@ MODULES = [
     ('OpenGLDrv.dll', 0x10000000),      # Unreal's OpenGL renderer, used with --opengl
     ('Editor.dll', 0x11400000),         # rebased: overlaps Core and Engine; loaded for the native classes some maps name
 ]
+STAND_IN = [('SoftDrv.dll', 0x10D00000), ('stand-in.exe', 0x10900000)]        # tests/stand-in, for tests without the game
 SPLIT = 300
 
 
@@ -192,6 +193,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--pcrecomp', required=True)
     ap.add_argument('--only', help='lift just these modules, comma-separated, and keep the rest')
+    ap.add_argument('--stand-in', action='store_true', help='lift the program of tests/stand-in instead')
     ap.add_argument('system')
     ap.add_argument('gen')
     a = ap.parse_args()
@@ -213,7 +215,7 @@ def main():
     for d in (rebased, src, include):
         os.makedirs(d, exist_ok=True)
     table, everything, copies = [], [], []
-    for name, base in MODULES:
+    for name, base in STAND_IN if a.stand_in else MODULES:
         t0 = time.time()
         original = os.path.join(a.system, name)
         data, size, _ = rebase(original, base)
@@ -279,7 +281,8 @@ def main():
         f.write(''.join(f'    {{ 0x{t:08X}u, 0x{n:X}u, sites_{i} }},\n' for i, (t, n, _) in enumerate(copies)))
         f.write(f'    {{ 0, 0, 0 }}\n}};\nconst int code_template_count = {len(copies)};\n')
     with open(os.path.join(include, 'program.h'), 'w', newline='\n') as f:
-        f.write('#pragma once\n#define PROGRAM_ID "jj3"\n#define PROGRAM_TITLE "Jazz Jackrabbit 3"\n#define PROGRAM_FILE "Jazz3d.exe"\n')
+        program = ('stand-in', 'Stand-in', 'stand-in.exe') if a.stand_in else ('jj3', 'Jazz Jackrabbit 3', 'Jazz3d.exe')
+        f.write('#pragma once\n#define PROGRAM_ID "%s"\n#define PROGRAM_TITLE "%s"\n#define PROGRAM_FILE "%s"\n' % program)
     print(f'lifted {len(everything)} functions in {len(table)} modules')
 
 

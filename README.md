@@ -127,6 +127,14 @@ Run `build-jj3/ubuntu/jj3 --help` for the rest: scripted runs, pictures and soun
 When the game stops on something the runtime does not handle yet, it says what on the terminal: that line is what to
 report.
 
+## Checks
+
+`tests/test_targets.py GAME_DIR` plays one script on every target and compares each picture and the sound with Ubuntu's.
+
+GitHub never sees the game. It plays `tests/stand-in/` instead, a small Windows program and DLL of our own: `tests/stand-in/make.sh`
+compiles and lifts them, `tests/test_wine.py` holds the result against the same program in Wine, and
+`tests/test_targets.py --stand-in` holds every target against Ubuntu.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE). Jazz Jackrabbit 3 belongs to its rights holders; bring your own copy.

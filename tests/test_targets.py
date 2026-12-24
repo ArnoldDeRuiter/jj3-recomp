@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Every target has to play the test script with the same pictures and sound as Ubuntu, down to the byte.
 
-Usage: test_targets.py GAME_DIR [target ...]   builds in build-jj3/TARGET, script tests/jj3.txt
+Usage: test_targets.py GAME_DIR [target ...]     builds in build-jj3/TARGET, script tests/jj3.txt
+       test_targets.py --stand-in [target ...]   the program of tests/stand-in/make.sh, builds in build-stand-in/TARGET
+Without a build for Ubuntu, what one played before in work/ is the reference.
 Each run starts in the first level at 640x480 (a JAZZ3D.ini in its save folder says so), so the emulated targets finish.
 Emulators: qemu in the build container, Wine, and Chrome for wasm.
 """
@@ -20,9 +22,12 @@ QEMU = {'raspberrypi': ['qemu-aarch64'], 'webos': ['qemu-arm', '-L', '/opt/armel
 TARGETS = ['raspberrypi', 'windows', 'webos', 'wasm', 'switch', 'macos']
 
 
+PROGRAM = 'jj3'
+
+
 def arguments(script, out, sep='/'):
     return ['--headless', '--save', out + sep + 'save', '--shots', out, '--audio', out + sep + 'audio.raw', '--date', DATE, '--time', TIME,
-            '--args', MAP, '--script', script]
+            *(['--args', MAP] if PROGRAM == 'jj3' else []), '--script', script]
 
 
 def small_settings(game, save):
@@ -40,27 +45,32 @@ def small_settings(game, save):
 def command(builds, target, game, script, out, work):
     """The command that plays the script on this machine, its environment, or why it cannot."""
     build = os.path.join(builds, target)
+    if not os.path.isdir(build):                         # Docker would make an empty one, owned by root
+        return None, 'is not built'
     if target in QEMU and os.uname().machine != 'aarch64':
         user = f'{os.getuid()}:{os.getgid()}'
         return ['docker', 'run', '--rm', '--network', 'none', '--user', user, '-v', f'{build}:/build:ro', '-v', f'{game}:/game:ro', '-v', f'{out}:/work',
-                'jazz-build-' + target, *QEMU[target], '/build/jj3', *arguments(script, '/work'), '/game'], None
+                'jazz-build-' + target, *QEMU[target], '/build/' + PROGRAM, *arguments(script, '/work'), '/game'], None
     if target == 'windows' and os.name != 'nt':
         if not shutil.which('wine'):
             return None, 'needs Wine'
         env = dict(os.environ, WINEPREFIX=os.path.join(work, 'wine'), WINEDEBUG='-all', WINEDLLOVERRIDES='mscoree,mshtml=;winedbg.exe=d')
-        return ['wine', os.path.join(build, 'jj3.exe'), *arguments(script, 'Z:' + out), 'Z:' + game], env
+        return ['wine', os.path.join(build, PROGRAM + '.exe'), *arguments(script, 'Z:' + out), 'Z:' + game], env
     if target == 'macos' and sys.platform != 'darwin':
         return None, 'needs a Mac'
     if target == 'switch':
         return None, 'needs a Switch'
-    return [os.path.join(build, 'jj3' + ('.exe' if target == 'windows' else '')), *arguments(script, out), game], None
+    return [os.path.join(build, PROGRAM + ('.exe' if target == 'windows' else '')), *arguments(script, out), game], None
 
 
 def play(builds, target, game, script, work):
     """Returns the folder with what the target drew and played, or the reason there is none."""
     out = os.path.join(work, target)
     shutil.rmtree(out, ignore_errors=True)
-    small_settings(game, os.path.join(out, 'save'))
+    if PROGRAM == 'jj3':
+        small_settings(game, os.path.join(out, 'save'))
+    else:
+        os.makedirs(os.path.join(out, 'save'))
     if target == 'wasm':
         import browser
         return browser.play(os.path.join(builds, 'wasm'), game, out, arguments(script, '/jazz/out'))
@@ -75,12 +85,18 @@ def play(builds, target, game, script, work):
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    game = os.path.abspath(sys.argv[1])
-    builds, work = os.path.join(ROOT, 'build-jj3'), os.path.join(ROOT, 'work', 'targets-jj3')
-    with open(os.path.join(ROOT, 'tests', 'jj3.txt'), encoding='utf-8') as f:
+    global PROGRAM
+    game, script = os.path.abspath(sys.argv[1]), os.path.join(ROOT, 'tests', 'jj3.txt')
+    if sys.argv[1] == '--stand-in':
+        PROGRAM, game, script = 'stand-in', os.path.join(ROOT, 'work', 'stand-in'), os.path.join(ROOT, 'tests', 'stand-in', 'stand-in.txt')
+    builds, work = os.path.join(ROOT, 'build-' + PROGRAM), os.path.join(ROOT, 'work', 'targets-' + PROGRAM)
+    with open(script, encoding='utf-8') as f:
         script = ''.join(line.strip() for line in f if not line.startswith('#'))
-    targets = [t for t in sys.argv[2:] if t != 'ubuntu'] or TARGETS
-    reference, why = play(builds, 'ubuntu', game, script, work)
+    targets = [t for t in sys.argv[2:] or TARGETS if t != 'ubuntu']
+    if os.path.isdir(os.path.join(builds, 'ubuntu')):
+        reference, why = play(builds, 'ubuntu', game, script, work)
+    else:                                                # on GitHub another machine played it
+        reference, why = os.path.join(work, 'ubuntu'), None
     if not reference:
         sys.exit(f'FAIL ubuntu       {why}')
     files = sorted(n for n in os.listdir(reference) if n.endswith(('.ppm', '.raw')))

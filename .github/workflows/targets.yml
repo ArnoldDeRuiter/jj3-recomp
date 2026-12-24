@@ -1,0 +1,65 @@
+# Lifts, builds and plays the stand-in of tests/stand-in on every target. No game comes near GitHub.
+name: targets
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev gcc-mingw-w64-i686 python3-venv
+      - run: .github/toolkit.sh
+      - run: tests/stand-in/make.sh
+      - run: GEN_DIR=$PWD/gen-stand-in BUILD_DIR=$PWD/build-stand-in/ubuntu scripts/recompile.sh ubuntu
+      - name: The same as the program itself in Wine
+        run: python3 tests/test_wine.py
+      - run: python3 tests/test_targets.py --stand-in ubuntu
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: stand-in, path: "gen-stand-in\nwork/stand-in\nwork/targets-stand-in/ubuntu\n", retention-days: 1 }
+
+  others:
+    needs: ubuntu
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [raspberrypi, switch, webos, wasm, windows, macos]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: stand-in }
+      - run: .github/toolkit.sh
+      - run: GEN_DIR=$PWD/gen-stand-in BUILD_DIR=$PWD/build-stand-in/${{ matrix.target }} scripts/recompile.sh ${{ matrix.target }}
+      - run: python3 tests/test_targets.py --stand-in ${{ matrix.target }}
+      - if: matrix.target == 'windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: stand-in-windows, path: build-stand-in/windows/stand-in.exe, retention-days: 1 }
+
+  on-windows:
+    needs: others
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: stand-in }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: stand-in-windows, path: build-stand-in/windows }
+      - run: python tests/test_targets.py --stand-in windows
+
+  on-macos:
+    needs: ubuntu
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: stand-in }
+      - run: brew install cmake sdl2
+      - run: .github/toolkit.sh
+      - run: GEN_DIR=$PWD/gen-stand-in BUILD_DIR=$PWD/build-stand-in/macos scripts/recompile.sh macos
+      - run: python3 tests/test_targets.py --stand-in macos
