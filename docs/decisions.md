@@ -169,3 +169,12 @@ The original cannot play three of them. `BrokenMaps=on` in `fixes.ini`, the defa
 The software renderer and the music mixer are MMX code: four values in one instruction. pcrecomp's helpers do them one after the other. `runtime/mmx.h` gives the lifted files of `SoftDrv` and `Galaxy` the same operations on SSE2 (also in the browser, as WebAssembly SIMD) or NEON, with the same bits; other hosts keep pcrecomp's. `make mmx-test` compares each one with pcrecomp's on two million random values.
 
 Nine seconds of jvillage at 640x480 on a laptop took 12.9 s of processor time before and 8.6 s after, of which a few percent come from a shorter search through the exception frames at each indirect call (`runtime/seh.c`). `-O2` for these files gave nothing on top. What is left is spread over the engine.
+
+## 23. Playing a level to its end
+
+`tests/levels.txt` plays from the start of jvillage through its exit, and through all of JCanyon into JCastle: 100 seconds of the game's own clock, with nothing in the game changed. `make levels` compares its pictures and sound on Windows (Wine) and in Chrome with Ubuntu's.
+
+- Fixed key times do not work for this: one bite from a turtle and every later turn is off. So a script can name places instead: `goto=X/Y` walks there, `leap=X/Y` jumps all the way, `dash=X/Y` dashes. What follows waits until he is there; after a minute without arriving the run stops with code 3.
+- `runtime/walk.c` reads where the player is from Unreal's own objects and presses the keys a player has: left, right, W, and space when he is stuck. Each place reached is a `[walk]` line with his position and health; `--verbose` adds one a second.
+- A level's exit takes him to the next level, which also counts as arriving.
+- JCanyon's three streams of lava cost 8 to 12 health a second. He dashes through them and arrives in JCastle with 2 of his 100.

@@ -3,11 +3,12 @@
 #include "panel.h"
 #include "pad.h"
 #include "fixes.h"
+#include "walk.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { RELEASE, PRESS, SHOT, FILM, POKE, WAIT, END, MOUSE, BUTTON, POINT, PAD, STICK };
+enum { RELEASE, PRESS, SHOT, FILM, POKE, WAIT, END, MOUSE, BUTTON, POINT, PAD, STICK, GO };
 enum { WAIT_LIMIT_US = 60000000 };
 typedef struct { uint64_t at; int kind, order, bytes; uint32_t value; uint8_t data[8]; } Event;
 static Event *g_events;
@@ -85,6 +86,11 @@ void script_init(void)
             int dx, dy;
             if (sscanf(name + 6, "%d/%d", &dx, &dy) != 2) bad(name);
             add(ms, MOUSE, (uint32_t)(uint16_t)(int16_t)dx | (uint32_t)(uint16_t)(int16_t)dy << 16);
+        } else if (n > 5 && (!memcmp(name, "goto=", 5) || !memcmp(name, "leap=", 5) || !memcmp(name, "dash=", 5))) {      /* goto=X/Y: walk to this place of the level, leap= jumping, dash= dashing; what follows waits */
+            int x, y;
+            if (sscanf(name + 5, "%d/%d", &x, &y) != 2) bad(name);
+            Event *e = add(ms, GO, (uint32_t)(uint16_t)(int16_t)x | (uint32_t)(uint16_t)(int16_t)y << 16);
+            e->bytes = *name == 'l' ? WALK_LEAPING : *name == 'd' ? WALK_DASHING : WALK;
         } else if (n > 3 && !memcmp(name, "at=", 3)) {               /* at=X/Y: the pointer at this pixel of the picture, for the buttons after it */
             int x, y;
             if (sscanf(name + 3, "%d/%d", &x, &y) != 2) bad(name);
@@ -122,6 +128,16 @@ void script_run(void)
         else if (e->kind <= PRESS) hle_input_key(e->kind == PRESS, keys[e->value].vk, (uint32_t)keys[e->value].scan & 0x7Fu);
         else if (e->kind == SHOT) g_shots++;
         else if (e->kind == FILM) g_film_until = g_now + e->value * 1000ull;
+        else if (e->kind == GO) {
+            static int walking;
+            if (!walking) walk_begin((int16_t)(e->value & 0xFFFFu), (int16_t)(e->value >> 16), e->bytes), walking = 1;
+            if (!walk_step()) {
+                if (g_now - (e->at + g_shift) <= WAIT_LIMIT_US) return;
+                walk_end();
+                machine_exit(3);
+            }
+            walking = 0, g_shift = g_now - e->at;
+        }
         else if (e->kind == POKE) memcpy(hle_ptr(e->value), e->data, (size_t)e->bytes);
         else if (e->kind == END) machine_exit(0);
         else if (e->kind == PAD) pad_script((int)(e->value >> 1), e->value & 1);

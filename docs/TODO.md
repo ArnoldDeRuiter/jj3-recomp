@@ -31,7 +31,8 @@ Bug fixes and changes on top of the original go in a menu where each one can be 
   - Its "..." button beside a colour of the level editor opens a window to choose one, as in Windows (decisions §18).
 - [x] **A controller** plays the game and works all its menus (decisions §19). Checked with SDL's virtual controller on Ubuntu; a real one, the TV and the Switch are untried.
 - [x] **Saving ended the game, and loading never worked**, both in the original too: `SaveGames` in `fixes.ini`, on by default (decisions §20).
-- [ ] A whole level played through to its end. Random play runs in every map for 25 seconds each (decisions §21).
+- [x] Two whole levels played from start to exit, jvillage and JCanyon, into JCastle: `make levels` (decisions §23).
+  - [ ] JCastle and what follows it: its gates want switches, keys and a boss, which the script cannot work yet.
   - [x] Three maps the original cannot play: `tomswamp`, `Autoplay` and `JRocket2Alec`. `BrokenMaps` in `fixes.ini`, on by default (decisions §21).
 - [x] **Frames get slower the longer a level runs**, even standing still: the original's own bug, a splash actor that is never destroyed (decisions §14). The correction is in the list of the fixes menu.
 - [x] Other targets: Raspberry Pi, Windows, webOS and the browser give the same pictures and sound as Ubuntu (`make targets`, decisions §12).

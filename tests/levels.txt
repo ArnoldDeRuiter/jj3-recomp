@@ -1,0 +1,15 @@
+# Jazz Jackrabbit 3 from the start of jvillage through its exit, and through the whole of JCanyon into JCastle, on his own health.
+# The times only set the order: each goto= waits until he is there.
+# jvillage
+3000:goto=-1560/360,3010:goto=-1480/440,3020:goto=-1480/560,3030:goto=-1120/920,3040:goto=-600/1400,3050:goto=600/1400,
+3060:goto=1040/1840,3070:goto=1560/1840,3080:goto=1760/2040,3090:goto=1880/2040,3100:goto=2200/2360,3110:goto=3520/2360,
+3120:goto=4037/2625,3130:shot,
+# JCanyon: dashing through its three streams of lava, which cost health
+3140:goto=-320/-8040,3150:goto=-320/-6280,3160:goto=360/-5600,3170:goto=360/-4840,3180:goto=560/-4600,3190:dash=600/-3000,
+3200:goto=640/-2720,3210:goto=800/-2480,3220:goto=800/-1960,3230:goto=640/-1720,3240:shot,3250:goto=440/-1400,
+3260:goto=40/-920,3270:goto=60/1100,3280:goto=60/1500,3290:dash=0/1720,3300:goto=-150/2200,3310:dash=-200/3400,
+3320:goto=-400/3900,3330:dash=-120/4350,3340:goto=20/4790,3350:goto=-20/5000,3360:goto=-100/6100,3370:dash=-140/6800,
+3380:shot,3390:goto=-140/7180,3400:goto=-80/7560,3410:goto=680/8320,3420:goto=800/8520,3430:goto=800/9040,
+3440:goto=600/9320,3450:goto=438/9952,3460:shot,
+# JCastle
+5000:shot,6000:end
