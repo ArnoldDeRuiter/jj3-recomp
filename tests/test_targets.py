@@ -2,7 +2,7 @@
 """Every target has to play the test script with the same pictures and sound as Ubuntu, down to the byte.
 
 Usage: test_targets.py GAME_DIR [target ...]     builds in build-jj3/TARGET, script tests/jj3.txt
-       test_targets.py GAME_DIR --levels [target ...]   the same with tests/levels.txt: two levels from start to exit
+       test_targets.py GAME_DIR --levels [target ...]   the same with tests/levels.txt: three levels from start to exit
        test_targets.py --stand-in [target ...]   the program of tests/stand-in/make.sh, builds in build-stand-in/TARGET
 Without a build for Ubuntu, what one played before in work/ is the reference.
 Each run starts in the first level at 640x480 (a JAZZ3D.ini in its save folder says so), so the emulated targets finish.
@@ -106,8 +106,8 @@ def main():
         sys.exit(f'FAIL ubuntu       {why}')
     if levels:
         with open(os.path.join(reference, 'log'), encoding='utf-8') as f:
-            if 'JCastle: arrived' not in f.read():
-                sys.exit(f'FAIL ubuntu       never came to JCastle, see {reference}/log')
+            if 'Jcastlebas: arrived' not in f.read():
+                sys.exit(f'FAIL ubuntu       never came to JCastleBas, see {reference}/log')
     files = sorted(n for n in os.listdir(reference) if n.endswith(('.ppm', '.raw')))
     print(f'ok   ubuntu       {len(files) - 1} pictures and the sound: the reference', flush=True)
     bad = 0

@@ -112,7 +112,7 @@ def play(folder, game, out, args):
         page.js('["/jazz/out", "/jazz/out/save"].forEach(d => jazzPage.FS.mkdir(d))')
         seed(page, os.path.join(out, 'save'), '/jazz/out/save')
         page.js(f'setTimeout(() => jazzPage.start([...{json.dumps(args)}, jazzPage.GAME]), 0)')
-        page.wait('window.jazzExit !== undefined', 600)
+        page.wait('window.jazzExit !== undefined', 1800)
         for name in page.js('jazzPage.FS.readdir("/jazz/out").filter(n => n.includes("."))'):
             if name in ('.', '..'):
                 continue

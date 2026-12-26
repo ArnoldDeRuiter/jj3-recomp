@@ -1,15 +1,34 @@
-# Jazz Jackrabbit 3 from the start of jvillage through its exit, and through the whole of JCanyon into JCastle, on his own health.
+# Jazz Jackrabbit 3 from the start of jvillage through JCanyon and JCastle into JCastle's basement, on his own health.
 # The times only set the order: each goto= waits until he is there.
 # jvillage
 3000:goto=-1560/360,3010:goto=-1480/440,3020:goto=-1480/560,3030:goto=-1120/920,3040:goto=-600/1400,3050:goto=600/1400,
 3060:goto=1040/1840,3070:goto=1560/1840,3080:goto=1760/2040,3090:goto=1880/2040,3100:goto=2200/2360,3110:goto=3520/2360,
 3120:goto=4037/2625,3130:shot,
-# JCanyon: dashing through its three streams of lava, which cost health
+# JCanyon: a long jump over each stream of lava, the last by a stone in its middle
 3140:goto=-320/-8040,3150:goto=-320/-6280,3160:goto=360/-5600,3170:goto=360/-4840,3180:goto=560/-4600,3190:dash=600/-3000,
 3200:goto=640/-2720,3210:goto=800/-2480,3220:goto=800/-1960,3230:goto=640/-1720,3240:shot,3250:goto=440/-1400,
-3260:goto=40/-920,3270:goto=60/1100,3280:goto=60/1500,3290:dash=0/1720,3300:goto=-150/2200,3310:dash=-200/3400,
-3320:goto=-400/3900,3330:dash=-120/4350,3340:goto=20/4790,3350:goto=-20/5000,3360:goto=-100/6100,3370:dash=-140/6800,
-3380:shot,3390:goto=-140/7180,3400:goto=-80/7560,3410:goto=680/8320,3420:goto=800/8520,3430:goto=800/9040,
-3440:goto=600/9320,3450:goto=438/9952,3460:shot,
-# JCastle
-5000:shot,6000:end
+3260:goto=40/-920,3270:goto=60/900,3280:goto=-200/1010,3290:jump=180/1395,3300:goto=760/2300,3310:goto=1060/2655,
+3320:jump=505/2655,3330:goto=-240/3100,3340:goto=-300/3300,3350:goto=-330/3500,3360:jump=-208/4130,3370:goto=-140/5300,
+3380:goto=-140/5700,3390:leap=-140/6100,3400:leap=-130/6640,3410:shot,3420:goto=-140/7180,3430:goto=-80/7560,
+3440:goto=680/8320,3450:goto=800/8520,3460:goto=800/9040,3470:goto=600/9320,3480:goto=438/9952,3490:shot,
+# JCastle: through the gate and up to the gallery
+3500:goto=280/13760,3510:goto=1480/13760,3520:goto=1540/13460,3530:goto=1540/13140,3540:goto=1280/12880,3550:goto=1280/11200,
+3560:goto=1280/10400,3570:goto=1280/7000,3580:goto=1280/3500,3590:goto=1160/3240,3600:goto=1160/1600,3610:goto=1180/1200,
+3620:goto=1160/760,3630:goto=1000/640,3640:goto=840/520,3650:goto=520/520,3660:goto=480/240,3670:goto=600/120,
+3680:goto=1760/120,3690:goto=1900/90,3700:goto=2040/30,3710:goto=2040/-1240,
+# down into the library, whose bookcase holds a switch
+3720:goto=2220/-1420,3730:goto=2320/-1440,3740:goto=2360/-1380,3750:goto=2350/-1290,3760:goto=2330/-1220,
+3770:goto=2520/-1000,3780:goto=2560/-600,3790:goto=2200/-520,3800:goto=2200/-180,3810:goto=2690/-160,3820:shot,3830:w*800,
+# through the hidden door to the hall, a lizard, and the lock of the throne room
+4840:goto=2200/-180,4850:goto=2200/-520,4860:goto=2500/-600,4870:goto=2500/-960,4880:goto=2180/-980,4890:goto=2100/-1300,
+4900:goto=2080/-1500,4910:goto=2080/-1720,4920:goto=2060/-1700,4930:goto=1950/-1810,4940:goto=1880/-1880,
+4950:goto=1060/-1880,4960:goto=1020/-1700,4970:fight=1025/-885,4980:goto=1020/-1900,4990:goto=1020/-1660,
+5000:goto=1180/-1480,5010:goto=1810/-880,5020:goto=1180/-1480,5030:goto=1020/-1660,
+# the red lizard, whose death opens the last door
+5040:goto=1020/-1880,5050:goto=1020/-2600,5060:goto=1080/-3120,5070:goto=1180/-3420,5080:shot,5090:fight=3840/-3532,
+5100:shot,
+# down to the basement
+5110:goto=2500/-3150,5120:goto=2816/-3080,5130:goto=2816/-2700,5140:goto=2816/-2200,5150:goto=3480/-2120,
+5160:goto=3640/-1960,5170:goto=3640/-1600,5180:goto=3080/-1560,5190:goto=2900/-1525,5200:shot,
+# JCastleBas
+6700:shot,7700:end

@@ -172,9 +172,13 @@ Nine seconds of jvillage at 640x480 on a laptop took 12.9 s of processor time be
 
 ## 23. Playing a level to its end
 
-`tests/levels.txt` plays from the start of jvillage through its exit, and through all of JCanyon into JCastle: 100 seconds of the game's own clock, with nothing in the game changed. `make levels` compares its pictures and sound on Windows (Wine) and in Chrome with Ubuntu's.
+`tests/levels.txt` plays from the start of jvillage through its exit, through all of JCanyon and through all of JCastle into its basement, with nothing in the game changed. `make levels` compares its pictures and sound on Windows (Wine) and in Chrome with Ubuntu's.
 
-- Fixed key times do not work for this: one bite from a turtle and every later turn is off. So a script can name places instead: `goto=X/Y` walks there, `leap=X/Y` jumps all the way, `dash=X/Y` dashes. What follows waits until he is there; after a minute without arriving the run stops with code 3.
-- `runtime/walk.c` reads where the player is from Unreal's own objects and presses the keys a player has: left, right, W, and space when he is stuck. Each place reached is a `[walk]` line with his position and health; `--verbose` adds one a second.
+- Fixed key times do not work for this: one bite from a turtle and every later turn is off. So a script can name places instead. What follows waits until he is there; after a minute without arriving, or when he dies, the run stops with code 3.
+  - `goto=X/Y` walks there and `dash=X/Y` dashes there.
+  - `leap=X/Y` runs to this place and jumps off it, `jump=X/Y` the same from a dash. What follows waits until he lands. A leap covers about 500 units, a jump about 600.
+  - `fight=X/Y` shoots the enemy nearest to this place until it is dead.
+- `runtime/walk.c` reads where the player and his enemy are from Unreal's own objects and uses the keys a player has: the arrows to turn, W, A, S, D, space and the left mouse button. Each step done is a `[walk]` line with his position and health; `--verbose` adds one a second.
 - A level's exit takes him to the next level, which also counts as arriving.
-- JCanyon's three streams of lava cost 8 to 12 health a second. He dashes through them and arrives in JCastle with 2 of his 100.
+- JCanyon's streams of lava cost 8 to 12 health a second, so he jumps over them: from a dash, where they are narrow, and over the last by a stone in its middle.
+- JCastle's exit is behind the throne room. The way: from the gallery down into the library, to the switch between its shelves, through the hidden door this opens into the great hall, past the trigger that unlocks the throne room, and there the red lizard, whose death opens the last door.

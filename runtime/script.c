@@ -86,11 +86,15 @@ void script_init(void)
             int dx, dy;
             if (sscanf(name + 6, "%d/%d", &dx, &dy) != 2) bad(name);
             add(ms, MOUSE, (uint32_t)(uint16_t)(int16_t)dx | (uint32_t)(uint16_t)(int16_t)dy << 16);
-        } else if (n > 5 && (!memcmp(name, "goto=", 5) || !memcmp(name, "leap=", 5) || !memcmp(name, "dash=", 5))) {      /* goto=X/Y: walk to this place of the level, leap= jumping, dash= dashing; what follows waits */
+        } else if (n > 5 && (!memcmp(name, "goto=", 5) || !memcmp(name, "leap=", 5) || !memcmp(name, "dash=", 5) || !memcmp(name, "jump=", 5))) {      /* goto=X/Y: walk to this place of the level, dash= dashing, leap= and jump= jump off there from a run or a dash; what follows waits */
             int x, y;
             if (sscanf(name + 5, "%d/%d", &x, &y) != 2) bad(name);
             Event *e = add(ms, GO, (uint32_t)(uint16_t)(int16_t)x | (uint32_t)(uint16_t)(int16_t)y << 16);
-            e->bytes = *name == 'l' ? WALK_LEAPING : *name == 'd' ? WALK_DASHING : WALK;
+            e->bytes = *name == 'l' ? WALK_LEAPING : *name == 'd' ? WALK_DASHING : *name == 'j' ? WALK_JUMPING : WALK;
+        } else if (n > 6 && !memcmp(name, "fight=", 6)) {            /* fight=X/Y: shoot the enemy nearest to this place until it is dead; what follows waits */
+            int x, y;
+            if (sscanf(name + 6, "%d/%d", &x, &y) != 2) bad(name);
+            add(ms, GO, (uint32_t)(uint16_t)(int16_t)x | (uint32_t)(uint16_t)(int16_t)y << 16)->bytes = WALK_FIGHTING;
         } else if (n > 3 && !memcmp(name, "at=", 3)) {               /* at=X/Y: the pointer at this pixel of the picture, for the buttons after it */
             int x, y;
             if (sscanf(name + 3, "%d/%d", &x, &y) != 2) bad(name);
@@ -131,8 +135,9 @@ void script_run(void)
         else if (e->kind == GO) {
             static int walking;
             if (!walking) walk_begin((int16_t)(e->value & 0xFFFFu), (int16_t)(e->value >> 16), e->bytes), walking = 1;
-            if (!walk_step()) {
-                if (g_now - (e->at + g_shift) <= WAIT_LIMIT_US) return;
+            const int there = walk_step();
+            if (there != 1) {
+                if (!there && g_now - (e->at + g_shift) <= WAIT_LIMIT_US) return;
                 walk_end();
                 machine_exit(3);
             }
