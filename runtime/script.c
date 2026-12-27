@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { RELEASE, PRESS, SHOT, FILM, POKE, WAIT, END, MOUSE, BUTTON, POINT, PAD, STICK, GO };
+enum { RELEASE, PRESS, SHOT, FILM, POKE, WAIT, END, MOUSE, BUTTON, POINT, PAD, STICK, GO, HEALTH };
 enum { WAIT_LIMIT_US = 60000000 };
 typedef struct { uint64_t at; int kind, order, bytes, depth; uint32_t value; uint8_t data[8]; } Event;
 static Event *g_events;
@@ -91,10 +91,12 @@ void script_init(void)
             if (sscanf(name + 5, "%d/%d", &x, &y) != 2) bad(name);
             Event *e = add(ms, GO, (uint32_t)(uint16_t)(int16_t)x | (uint32_t)(uint16_t)(int16_t)y << 16);
             e->bytes = *name == 'l' ? WALK_LEAPING : *name == 'd' ? WALK_DASHING : *name == 'j' ? WALK_JUMPING : WALK;
-        } else if (n > 6 && !memcmp(name, "fight=", 6)) {            /* fight=X/Y: shoot the enemy nearest to this place until it is dead; what follows waits */
+        } else if (n > 6 && (!memcmp(name, "fight=", 6) || !memcmp(name, "shoot=", 6) || !memcmp(name, "clear=", 6))) {      /* fight=X/Y: shoot the enemy nearest to this place until it is dead, shoot= standing still, clear= everyone close to it, if any; what follows waits */
             int x, y;
             if (sscanf(name + 6, "%d/%d", &x, &y) != 2) bad(name);
-            add(ms, GO, (uint32_t)(uint16_t)(int16_t)x | (uint32_t)(uint16_t)(int16_t)y << 16)->bytes = WALK_FIGHTING;
+            add(ms, GO, (uint32_t)(uint16_t)(int16_t)x | (uint32_t)(uint16_t)(int16_t)y << 16)->bytes = *name == 'f' ? WALK_FIGHTING : *name == 's' ? WALK_SHOOTING : WALK_CLEARING;
+        } else if (n > 7 && !memcmp(name, "health=", 7)) {           /* health=N: gives him this much health, the one thing here that a player cannot do */
+            add(ms, HEALTH, (uint32_t)strtoul(name + 7, NULL, 10));
         } else if (n > 5 && !memcmp(name, "swim=", 5)) {             /* swim=X/Y/Z: swim to this place; what follows waits */
             int x, y, z;
             if (sscanf(name + 5, "%d/%d/%d", &x, &y, &z) != 3) bad(name);
@@ -148,6 +150,7 @@ void script_run(void)
             }
             walking = 0, g_shift = g_now - e->at;
         }
+        else if (e->kind == HEALTH) walk_health((int)e->value);
         else if (e->kind == POKE) memcpy(hle_ptr(e->value), e->data, (size_t)e->bytes);
         else if (e->kind == END) machine_exit(0);
         else if (e->kind == PAD) pad_script((int)(e->value >> 1), e->value & 1);

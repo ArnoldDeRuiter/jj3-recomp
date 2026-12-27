@@ -3,6 +3,7 @@
 
 Usage: test_targets.py GAME_DIR [target ...]     builds in build-jj3/TARGET, script tests/jj3.txt
        test_targets.py GAME_DIR --levels [target ...]   the same with tests/levels.txt: three levels from start to exit
+       test_targets.py GAME_DIR --basement [target ...]   the same with tests/basement.txt: the castle's basement, at 320x240 as it is long
        test_targets.py --stand-in [target ...]   the program of tests/stand-in/make.sh, builds in build-stand-in/TARGET
 Without a build for Ubuntu, what one played before in work/ is the reference.
 Each run starts in the first level at 640x480 (a JAZZ3D.ini in its save folder says so), so the emulated targets finish.
@@ -23,7 +24,7 @@ QEMU = {'raspberrypi': ['qemu-aarch64'], 'webos': ['qemu-arm', '-L', '/opt/armel
 TARGETS = ['raspberrypi', 'windows', 'webos', 'wasm', 'switch', 'macos']
 
 
-PROGRAM = 'jj3'
+PROGRAM, SIZE = 'jj3', (640, 480)
 
 
 def arguments(script, out, sep='/'):
@@ -32,11 +33,11 @@ def arguments(script, out, sep='/'):
 
 
 def small_settings(game, save):
-    """The game's JAZZ3D.ini with a 640x480 window and the music on, where the runtime looks first."""
+    """The game's JAZZ3D.ini with a small window and the music on, where the runtime looks first."""
     with open(os.path.join(game, 'System', 'JAZZ3D.ini'), 'rb') as f:
         text = f.read()
-    text = re.sub(rb'(?m)^WindowedViewportX=\d+', b'WindowedViewportX=640', text)
-    text = re.sub(rb'(?m)^WindowedViewportY=\d+', b'WindowedViewportY=480', text)
+    text = re.sub(rb'(?m)^WindowedViewportX=\d+', b'WindowedViewportX=%d' % SIZE[0], text)
+    text = re.sub(rb'(?m)^WindowedViewportY=\d+', b'WindowedViewportY=%d' % SIZE[1], text)
     text = re.sub(rb'(?m)^MusicVolume=0(?=\r?$)', b'MusicVolume=160', text)
     os.makedirs(os.path.join(save, 'System'), exist_ok=True)
     with open(os.path.join(save, 'System', 'JAZZ3D.ini'), 'wb') as f:
@@ -86,15 +87,19 @@ def play(builds, target, game, script, work):
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    global PROGRAM
+    global PROGRAM, MAP, SIZE
     game, script = os.path.abspath(sys.argv[1]), os.path.join(ROOT, 'tests', 'jj3.txt')
     if sys.argv[1] == '--stand-in':
         PROGRAM, game, script = 'stand-in', os.path.join(ROOT, 'work', 'stand-in'), os.path.join(ROOT, 'tests', 'stand-in', 'stand-in.txt')
     builds, work = os.path.join(ROOT, 'build-' + PROGRAM), os.path.join(ROOT, 'work', 'targets-' + PROGRAM)
-    names, levels = sys.argv[2:], '--levels' in sys.argv
-    if levels:
+    names, last = sys.argv[2:], None                     # last: the level the script has to come to
+    if '--levels' in names:
         names.remove('--levels')
-        script, work = os.path.join(ROOT, 'tests', 'levels.txt'), os.path.join(ROOT, 'work', 'levels')
+        script, work, last = os.path.join(ROOT, 'tests', 'levels.txt'), os.path.join(ROOT, 'work', 'levels'), 'jcastlebas'
+    elif '--basement' in names:
+        names.remove('--basement')
+        script, work, last = os.path.join(ROOT, 'tests', 'basement.txt'), os.path.join(ROOT, 'work', 'basement'), 'jcastle'
+        MAP, SIZE = 'JCastleBas.unr', (320, 240)
     with open(script, encoding='utf-8') as f:
         script = ''.join(line.strip() for line in f if not line.startswith('#'))
     targets = [t for t in names or TARGETS if t != 'ubuntu']
@@ -104,10 +109,10 @@ def main():
         reference, why = os.path.join(work, 'ubuntu'), None
     if not reference:
         sys.exit(f'FAIL ubuntu       {why}')
-    if levels:
+    if last:
         with open(os.path.join(reference, 'log'), encoding='utf-8') as f:
-            if 'Jcastlebas: arrived' not in f.read():
-                sys.exit(f'FAIL ubuntu       never came to JCastleBas, see {reference}/log')
+            if f', {last}: arrived' not in f.read().lower():
+                sys.exit(f'FAIL ubuntu       never came to {last}, see {reference}/log')
     files = sorted(n for n in os.listdir(reference) if n.endswith(('.ppm', '.raw')))
     print(f'ok   ubuntu       {len(files) - 1} pictures and the sound: the reference', flush=True)
     bad = 0

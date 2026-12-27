@@ -15,7 +15,7 @@ help:
 	@echo "make jj3 TARGET=NAME     build for another machine, packaged in build-jj3/NAME/package/:"
 	@echo "                         ubuntu raspberrypi windows macos switch webos wasm"
 	@echo "make targets             build every target and compare each one that runs here with Ubuntu"
-	@echo "make levels              play two levels from start to exit on Ubuntu, Windows (Wine) and in Chrome, and compare"
+	@echo "make levels              play four levels from start to exit on Ubuntu, Windows (Wine) and in Chrome, and compare"
 	@echo "make opengl-test         compare OpenGL ES and WebGL with desktop OpenGL (after building ubuntu and wasm)"
 	@echo "make mmx-test            compare the vector code with pcrecomp's MMX (after building ubuntu)"
 	@echo "make decompile           lift it again"
@@ -47,6 +47,7 @@ targets:
 levels:
 	for t in ubuntu windows wasm; do $(MAKE) --no-print-directory build TARGET=$$t || exit 1; done
 	python3 tests/test_targets.py "$(GAME)" --levels windows wasm
+	python3 tests/test_targets.py "$(GAME)" --basement windows wasm
 
 opengl-test:
 	python3 tests/test_opengl.py "$(GAME)"

@@ -172,24 +172,35 @@ Nine seconds of jvillage at 640x480 on a laptop took 12.9 s of processor time be
 
 ## 23. Playing a level to its end
 
-`tests/levels.txt` plays from the start of jvillage through its exit, through all of JCanyon and through all of JCastle into its basement, with nothing in the game changed. `make levels` compares its pictures and sound on Windows (Wine) and in Chrome with Ubuntu's.
+`tests/levels.txt` plays from the start of jvillage through its exit, through all of JCanyon and through all of JCastle into its basement, with nothing in the game changed. `tests/basement.txt` plays the basement and back into JCastle, with his health filled up on the way. `make levels` compares the pictures and sound of both on Windows (Wine) and in Chrome with Ubuntu's.
 
 - Fixed key times do not work for this: one bite from a turtle and every later turn is off. So a script can name places instead. What follows waits until he is there; after a minute without arriving, or when he dies, the run stops with code 3.
   - `goto=X/Y` walks there and `dash=X/Y` dashes there.
   - `leap=X/Y` runs to this place and jumps off it, `jump=X/Y` the same from a dash. What follows waits until he lands. A leap covers about 500 units, a jump about 600.
   - `fight=X/Y` shoots the enemy nearest to this place until it is dead. A shot flies the way the camera looks (`MyCameraRotation`), which is not quite the way he does, so that is what he aims with, by the arrow keys. Aimed by his own view, only enemies that walked into a shot were hit.
   - Where he does not get on, he hops, and after three seconds steps aside. That gets him around a pillar, not around a building.
-  - `swim=X/Y/Z` swims there, up with the jump key and down with the duck key.
+  - `swim=X/Y/Z` swims there, up with the jump key and down with the duck key. He swims the way he looks, and a fight leaves him looking up, so it also levels his view: without that he rose past a lever under water and drowned before the closed gate.
 - `runtime/walk.c` reads where the player and his enemy are from Unreal's own objects and uses the keys a player has: the arrows to turn, W, A, S, D, space and the left mouse button. Each step done is a `[walk]` line with his position and health; `--verbose` adds one a second.
 - A level's exit takes him to the next level, which also counts as arriving.
 - JCanyon's streams of lava cost 8 to 12 health a second, so he jumps over them: from a dash, where they are narrow, and over the last by a stone in its middle.
 - JCastle's exit is behind the throne room. The way: from the gallery down into the library, to the switch between its shelves, through the hidden door this opens into the great hall, past the trigger that unlocks the throne room, and there the red lizard, whose death opens the last door. Fight it from north of the round basin between the door and its throne: in the basin his shots hit the rim.
-- JCastleBas, not yet played to its end. The way so far:
+- JCastleBas has a script of its own, `tests/basement.txt`, so that it can play next to the other three. `health=100` fills his health up seventeen times in it: enemies here come in pairs and touch him several times a second, and his walking by script loses more to them than the carrots on the way give back. It is the one step that writes to the game. Everything else is done with a player's keys. The way:
   - The lever at -150/1824 opens the trapdoor at 0/1640. From the hall below, go east along the bridge at y -1160. The pit on both sides of it kills.
-  - From 2720/-2500 swim through the tunnel by 2120/-3400, 640/-2860 and 370/-1960 into the flooded room, take the carrot on its floor at 140/-1249, and climb out at 300/-820.
+  - From 2720/-2500 swim through the tunnel by 2120/-3400, 640/-2860 and 370/-1960 into the flooded room, and climb out at 300/-820. At the tunnel's mouth he can get stuck just under the surface, probably on an enemy that followed him: go in by 2790/-3000 and 2780/-3085.
   - Along the ledge at y -560 to 2300/-600, down into the low hall, and along the corridor at y 0. Shoot the sentry tower at 4736/0 from 3900/0. The lever at 4864/420 opens a gate at 2240/-768, the one at 4864/-420 a cage with two carrots.
-  - Behind that gate a red lizard, whose death opens the lift's gate at 2032/-2000. The lift at 1590/-2420 takes five seconds up and soon goes down again.
-  - At the top a carrot at 1310/-1780, a turtle and two sentry towers, and at -430/-2540 the wheel for the water gate at -480/-3376, west in the tunnel.
+  - Behind that gate a red lizard, whose death opens the lift's gate at 2032/-2000. The lift at 1590/-2420 takes five seconds up and soon goes down again. At the top a carrot, a turtle and two sentry towers, and at -430/-2540 the wheel for the water gate at -480/-3376.
+  - Back through the water and that gate to the south shore at -960/-3900, and by the crate at -2140/-3120 over the wall. The crate stands at an angle: jump square at the middle of a side, from -1990/-3405 to -2072/-3228, as at its corner he slides off. From the crate he lands on the wall's very edge, so he steps in to -2460/-2960 first. Shoot its two sentry towers from behind, or they shoot him off the platform.
+  - The platform at -3440/-3328 leaves when he stands on it. At x -4450 a beam sweeps him off: jump onto the beam and down onto the platform again. `shoot=X/Y`, which is `fight=` standing still, is for the two towers after it.
+  - Before the lift at -8448/-1792 two lizards, one waiting there and one that ran after him. Shoot both: one that comes to lie under the lift sends it back every 15 seconds, and with it every mover of its group, also the lever under water, whose return closes the gate it had opened.
+  - That lift, the spiral stair at -6700/1330 and on top of it the bar at -6464/1302: "THE BASEMENT IS NOW OPEN". That is the door in the ramp at y -100.
+  - Below it the corridor at y 600 ends in water. Two lizards follow him along it and block him in the water, so he waits for them at x -6350. Dive under the wall at -7240/675 and swim south to the lever at -7424/3984, which opens the passage west.
+  - There the wheel at -8480/-1152/3136 opens the grate in the kitchen above. A wheel takes three seconds. All movers of the map share one group, and when the lift comes down on a lizard they all turn back, so he holds on to the wheel for a second try.
+  - Round by the ramp to the kitchen, down the grate at -8620/-1160, and the second wheel opens the grate under water at -7424/3616.
+  - Through that, along the tunnel, up the flooded shaft at -8700/3600 and west through the woods to two lifts. Wait beside the second one: under it he stops it. It comes down when he is within 200 of -14374/3858 and leaves after three seconds, so first shoot the two lizards and the turtle that follow him, away from it, and then give it eight seconds to go back up.
+  - On the roof the great red lizard. Its death opens the door to the child, who stands in the way: pass on the south side, by -14940/3535, and only then turn to the portal at -15040/3586, which takes him within some 45 of its middle. The portal leads to the hall where the level began, and from there the stairs at 903/1392 back to JCastle.
+  - What stays shut: the lock in the hall that asks for a gem has no event, so a gem does nothing there.
+- `fight=` leaves out enemies more than 800 above or below him, such as one that fell down a lift shaft.
+- `clear=X/Y` shoots every enemy within 350 of a place and at his height, for twelve seconds at most, and goes on at once when nobody is there. A turtle that follows him to the crate stands in his way in one run and not in the next.
 
 ## 24. Extras
 

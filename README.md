@@ -139,7 +139,7 @@ report.
 ## Checks
 
 `tests/test_targets.py GAME_DIR` plays one script on every target and compares each picture and the sound with Ubuntu's.
-`make levels` does so with three levels played from start to exit.
+`make levels` does so with three levels played from start to exit, and with the castle's basement.
 
 GitHub never sees the game. It plays `tests/stand-in/` instead, a small Windows program and DLL of our own: `tests/stand-in/make.sh`
 compiles and lifts them, `tests/test_wine.py` holds the result against the same program in Wine, and
