@@ -10,7 +10,7 @@
 
 enum { RELEASE, PRESS, SHOT, FILM, POKE, WAIT, END, MOUSE, BUTTON, POINT, PAD, STICK, GO };
 enum { WAIT_LIMIT_US = 60000000 };
-typedef struct { uint64_t at; int kind, order, bytes; uint32_t value; uint8_t data[8]; } Event;
+typedef struct { uint64_t at; int kind, order, bytes, depth; uint32_t value; uint8_t data[8]; } Event;
 static Event *g_events;
 static int g_count, g_next, g_shots;
 static uint64_t g_shift, g_film_until;
@@ -95,6 +95,11 @@ void script_init(void)
             int x, y;
             if (sscanf(name + 6, "%d/%d", &x, &y) != 2) bad(name);
             add(ms, GO, (uint32_t)(uint16_t)(int16_t)x | (uint32_t)(uint16_t)(int16_t)y << 16)->bytes = WALK_FIGHTING;
+        } else if (n > 5 && !memcmp(name, "swim=", 5)) {             /* swim=X/Y/Z: swim to this place; what follows waits */
+            int x, y, z;
+            if (sscanf(name + 5, "%d/%d/%d", &x, &y, &z) != 3) bad(name);
+            Event *e = add(ms, GO, (uint32_t)(uint16_t)(int16_t)x | (uint32_t)(uint16_t)(int16_t)y << 16);
+            e->bytes = WALK_SWIMMING, e->depth = z;
         } else if (n > 3 && !memcmp(name, "at=", 3)) {               /* at=X/Y: the pointer at this pixel of the picture, for the buttons after it */
             int x, y;
             if (sscanf(name + 3, "%d/%d", &x, &y) != 2) bad(name);
@@ -134,7 +139,7 @@ void script_run(void)
         else if (e->kind == FILM) g_film_until = g_now + e->value * 1000ull;
         else if (e->kind == GO) {
             static int walking;
-            if (!walking) walk_begin((int16_t)(e->value & 0xFFFFu), (int16_t)(e->value >> 16), e->bytes), walking = 1;
+            if (!walking) walk_begin((int16_t)(e->value & 0xFFFFu), (int16_t)(e->value >> 16), e->depth, e->bytes), walking = 1;
             const int there = walk_step();
             if (there != 1) {
                 if (!there && g_now - (e->at + g_shift) <= WAIT_LIMIT_US) return;

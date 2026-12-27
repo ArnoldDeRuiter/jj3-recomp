@@ -6,11 +6,11 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { VK_LEFT = 0x25, VK_RIGHT = 0x27, VK_FORWARD = 'W', VK_BACK = 'S', VK_SIDE_LEFT = 'A', VK_SIDE_RIGHT = 'D', VK_SPACE = 0x20, SCAN_LEFT = 0x4B, SCAN_RIGHT = 0x4D, SCAN_FORWARD = 0x11, SCAN_BACK = 0x1F, SCAN_SIDE_LEFT = 0x1E, SCAN_SIDE_RIGHT = 0x20, SCAN_SPACE = 0x39 };
-enum { NAMES = 0x10293848, NAME_TEXT = 12, TURN_FROM = 1200, WALK_BELOW = 6000, NEAR = 40, MOVED = 25, STUCK_US = 450000, JUMP_US = 300000, AGAIN_US = 600000, TELL_US = 1000000, TAP_US = 90000, STRAIGHT = 100, LONG_US = 700000, AIMED = 2500, TOO_CLOSE = 200, CLOSE = 500, IN_RANGE = 900, SIDE_US = 500000, FIRE_US = 2500000, LOAD_US = 3500000 };
+enum { VK_LEFT = 0x25, VK_RIGHT = 0x27, VK_FORWARD = 'W', VK_BACK = 'S', VK_SIDE_LEFT = 'A', VK_SIDE_RIGHT = 'D', VK_SPACE = 0x20, VK_DIVE = 0x11, VK_UP = 0x26, VK_DOWN = 0x28, SCAN_LEFT = 0x4B, SCAN_RIGHT = 0x4D, SCAN_FORWARD = 0x11, SCAN_BACK = 0x1F, SCAN_SIDE_LEFT = 0x1E, SCAN_SIDE_RIGHT = 0x20, SCAN_SPACE = 0x39, SCAN_DIVE = 0x1D, SCAN_UP = 0x48, SCAN_DOWN = 0x50 };
+enum { NAMES = 0x10293848, NAME_TEXT = 12, TURN_FROM = 1200, LOOK_FROM = 400, WALK_BELOW = 6000, NEAR = 40, DEEP = 60, MOVED = 25, STUCK_US = 450000, JUMP_US = 300000, AGAIN_US = 600000, TELL_US = 1000000, TAP_US = 90000, STRAIGHT = 100, LONG_US = 700000, AIMED = 1500, TOO_CLOSE = 200, CLOSE = 500, IN_RANGE = 900, SIDE_US = 500000, ASIDE_US = 3000000, FIRE_US = 2500000, LOAD_US = 3500000 };
 static uint32_t g_player, g_player_at, g_level;          /* the player, its place in the table of objects, and its level */
-static uint32_t g_location, g_view, g_in, g_user, g_health, g_speed;    /* offsets of the fields */
-static struct { int x, y, how, taps; uint64_t tapped_at, moved_at, jumped_at, stopped_at, told_at; float start_x, start_y, from_x, from_y; int left, right, forward, back, side_left, side_right, space, fire; } g_way;
+static uint32_t g_location, g_view, g_camera, g_in, g_user, g_health, g_speed;    /* offsets of the fields */
+static struct { int x, y, z, how, taps, asides; uint64_t began_at, aside_until, tapped_at, moved_at, jumped_at, stopped_at, told_at; float start_x, start_y, from_x, from_y; int left, right, forward, back, side_left, side_right, space, dive, up, down, fire; } g_way;
 static uint32_t g_enemy, g_enemy_at;                      /* whom fight= shoots at */
 
 static uint32_t field(const char *class, const char *name)
@@ -34,7 +34,7 @@ static int find_player(void)
         const uint32_t o = MEM32(objects + 4 * i);
         for (uint32_t c = o ? MEM32(o + OBJECT_CLASS) : 0; c; c = MEM32(c + SUPER)) {
             if (!object_is_named(c, "PlayerPawn")) continue;
-            if (!g_user) g_user = field("PlayerPawn", "Player"), g_view = field("Pawn", "ViewRotation"), g_location = field("Actor", "Location"), g_in = field("Actor", "XLevel"), g_health = field("Pawn", "Health"), g_speed = field("Actor", "Velocity");
+            if (!g_user) g_user = field("PlayerPawn", "Player"), g_view = field("Pawn", "ViewRotation"), g_camera = field("JazzPlayer", "MyCameraRotation"), g_location = field("Actor", "Location"), g_in = field("Actor", "XLevel"), g_health = field("Pawn", "Health"), g_speed = field("Actor", "Velocity");
             if (MEM32(o + g_user) && MEM32(o + g_in)) { g_player = o, g_player_at = i; return 1; }
         }
     }
@@ -68,7 +68,7 @@ static void let_go(void)
 {
     hold(&g_way.left, 0, VK_LEFT, SCAN_LEFT), hold(&g_way.right, 0, VK_RIGHT, SCAN_RIGHT);
     hold(&g_way.forward, 0, VK_FORWARD, SCAN_FORWARD), hold(&g_way.back, 0, VK_BACK, SCAN_BACK), hold(&g_way.side_left, 0, VK_SIDE_LEFT, SCAN_SIDE_LEFT), hold(&g_way.side_right, 0, VK_SIDE_RIGHT, SCAN_SIDE_RIGHT);
-    hold(&g_way.space, 0, VK_SPACE, SCAN_SPACE), fire(0);
+    hold(&g_way.space, 0, VK_SPACE, SCAN_SPACE), hold(&g_way.dive, 0, VK_DIVE, SCAN_DIVE), hold(&g_way.up, 0, VK_UP, SCAN_UP), hold(&g_way.down, 0, VK_DOWN, SCAN_DOWN), fire(0);
 }
 
 static void report(const char *what)
@@ -101,10 +101,41 @@ static void find_enemy(void)
 }
 
 /* Turned by the arrow keys to face a place: how far off he still is. */
-static int face(float dx, float dy)
+static int face(float dx, float dy, uint32_t view, int from)
 {
-    const int off = (int16_t)(uint16_t)((int)(atan2f(dy, dx) * (32768.0f / 3.14159265f)) - (int32_t)MEM32(g_player + g_view + 4));
-    hold(&g_way.left, off < -TURN_FROM, VK_LEFT, SCAN_LEFT), hold(&g_way.right, off > TURN_FROM, VK_RIGHT, SCAN_RIGHT);
+    const int off = (int16_t)(uint16_t)((int)(atan2f(dy, dx) * (32768.0f / 3.14159265f)) - (int32_t)MEM32(g_player + view + 4));
+    hold(&g_way.left, off < -from, VK_LEFT, SCAN_LEFT), hold(&g_way.right, off > from, VK_RIGHT, SCAN_RIGHT);
+    return off;
+}
+
+/* Whether he goes forward and yet does not come away from where he is. */
+static int stands_still(float x, float y, int forward)
+{
+    const float mx = x - g_way.from_x, my = y - g_way.from_y;
+    if (mx * mx + my * my > (float)(MOVED * MOVED) || !forward) g_way.from_x = x, g_way.from_y = y, g_way.moved_at = g_now;
+    return g_now - g_way.moved_at > STUCK_US;
+}
+
+/* Where hopping does not help: steps aside, left and right in turn and each time for longer. */
+static void step_aside(void)
+{
+    if (!g_way.aside_until && g_now - g_way.moved_at > ASIDE_US) g_way.aside_until = g_now + (uint64_t)++g_way.asides * SIDE_US;
+    if (g_way.aside_until && g_now >= g_way.aside_until) g_way.aside_until = 0, g_way.moved_at = g_now;
+    hold(&g_way.side_left, g_way.aside_until && (g_way.asides & 1), VK_SIDE_LEFT, SCAN_SIDE_LEFT), hold(&g_way.side_right, g_way.aside_until && !(g_way.asides & 1), VK_SIDE_RIGHT, SCAN_SIDE_RIGHT);
+}
+
+/* Jumps over what is in his way. */
+static void hop(int stuck)
+{
+    if (g_way.space && g_now - g_way.jumped_at > JUMP_US) hold(&g_way.space, 0, VK_SPACE, SCAN_SPACE);
+    else if (!g_way.space && stuck && g_now - g_way.jumped_at > 2 * JUMP_US) hold(&g_way.space, 1, VK_SPACE, SCAN_SPACE), g_way.jumped_at = g_now;
+}
+
+/* Aims up and down by the keys to look up and down: how far off he still is. A shot flies the way the camera looks, not the way he does. */
+static int aim(float far, float dz)
+{
+    const int off = (int16_t)(uint16_t)((int)(atan2f(dz, far) * (32768.0f / 3.14159265f)) - (int32_t)MEM32(g_player + g_camera));
+    hold(&g_way.down, off < -LOOK_FROM, VK_DOWN, SCAN_DOWN), hold(&g_way.up, off > LOOK_FROM, VK_UP, SCAN_UP);
     return off;
 }
 
@@ -116,23 +147,37 @@ static int fight(void)
     if (g_enemy_at >= MEM32(OBJECTS + 4) || MEM32(objects + 4 * g_enemy_at) != g_enemy || !is_enemy(g_enemy)) { let_go(); report("won"); return 1; }
     const float dx = MEMF(g_enemy + g_location) - MEMF(g_player + g_location), dy = MEMF(g_enemy + g_location + 4) - MEMF(g_player + g_location + 4);
     const float far = sqrtf(dx * dx + dy * dy);
-    const int off = face(dx, dy), right = (int)((g_now - g_way.moved_at) / SIDE_US & 1);
+    const int off = face(dx, dy, g_camera, LOOK_FROM), right = (int)((g_now - g_way.began_at) / SIDE_US & 1);
+    const int high = aim(far, MEMF(g_enemy + g_location + 8) - MEMF(g_player + g_location + 8));
     if (far > (float)IN_RANGE) g_way.tapped_at = g_now;                        /* the burst starts in range */
-    fire(off < AIMED && off > -AIMED && far <= (float)IN_RANGE && (g_now - g_way.tapped_at) % LOAD_US < FIRE_US);
+    fire(off < AIMED && off > -AIMED && high < AIMED && high > -AIMED && far <= (float)IN_RANGE && (g_now - g_way.tapped_at) % LOAD_US < FIRE_US);
     hold(&g_way.forward, far > (float)CLOSE, VK_FORWARD, SCAN_FORWARD), hold(&g_way.back, far < (float)TOO_CLOSE, VK_BACK, SCAN_BACK);
+    hop(stands_still(MEMF(g_player + g_location), MEMF(g_player + g_location + 4), g_way.forward));
     hold(&g_way.side_left, !right, VK_SIDE_LEFT, SCAN_SIDE_LEFT), hold(&g_way.side_right, right, VK_SIDE_RIGHT, SCAN_SIDE_RIGHT);
-    if (g_config.verbose && g_now - g_way.told_at > TELL_US) g_way.told_at = g_now, fprintf(stderr, "[walk] enemy at %.0f/%.0f, health %d\n", (double)MEMF(g_enemy + g_location), (double)MEMF(g_enemy + g_location + 4), (int32_t)MEM32(g_enemy + g_health)), report("fighting");
+    if (g_config.verbose && g_now - g_way.told_at > TELL_US) g_way.told_at = g_now, fprintf(stderr, "[walk] enemy at %.0f/%.0f, off by %d and %d, health %d\n", (double)MEMF(g_enemy + g_location), (double)MEMF(g_enemy + g_location + 4), off, high, (int32_t)MEM32(g_enemy + g_health)), report("fighting");
     return 0;
 }
 
-void walk_begin(int x, int y, int how)
+void walk_begin(int x, int y, int z, int how)
 {
     memset(&g_way, 0, sizeof g_way);
-    g_way.x = x, g_way.y = y, g_way.how = how;
-    g_way.moved_at = g_way.told_at = g_now;
+    g_way.x = x, g_way.y = y, g_way.z = z, g_way.how = how;
+    g_way.began_at = g_way.moved_at = g_way.told_at = g_now;
     g_level = find_player() ? MEM32(g_player + g_in) : 0;
     if (g_level) g_way.start_x = MEMF(g_player + g_location), g_way.start_y = MEMF(g_player + g_location + 4);
     if (g_level && how == WALK_FIGHTING) { find_enemy(); if (!g_enemy) report("finds nobody to fight"); }
+}
+
+/* Up and down by the jump and the duck key, forward along the way he faces. */
+static int swim(float dx, float dy, float dz)
+{
+    const int there = dx * dx + dy * dy < (float)(NEAR * NEAR);
+    if (there && dz < (float)DEEP && dz > (float)-DEEP) { let_go(); report("reached"); return 1; }
+    const int off = face(dx, dy, g_view, TURN_FROM);
+    hold(&g_way.forward, !there && off < WALK_BELOW && off > -WALK_BELOW, VK_FORWARD, SCAN_FORWARD);
+    hold(&g_way.space, dz > (float)NEAR, VK_SPACE, SCAN_SPACE), hold(&g_way.dive, dz < (float)-NEAR && g_now - g_way.began_at > TAP_US, VK_DIVE, SCAN_DIVE);      /* let go and pressed in one frame counts as let go */
+    if (g_config.verbose && g_now - g_way.told_at > TELL_US) g_way.told_at = g_now, report("swims");
+    return 0;
 }
 
 /* Once a frame until it says 1: there, or taken to another level on the way. -1: he died. */
@@ -145,11 +190,12 @@ int walk_step(void)
     if ((int32_t)MEM32(g_player + g_health) <= 0) return -1;
     if (g_way.how == WALK_FIGHTING) return fight();
     const float x = MEMF(g_player + g_location), y = MEMF(g_player + g_location + 4), dx = (float)g_way.x - x, dy = (float)g_way.y - y;
+    if (g_way.how == WALK_SWIMMING) return swim(dx, dy, (float)g_way.z - MEMF(g_player + g_location + 8));
     const float vz = MEMF(g_player + g_speed + 8);
     const int jumping = g_way.how == WALK_LEAPING || g_way.how == WALK_JUMPING;
     const int past = dx * ((float)g_way.x - g_way.start_x) + dy * ((float)g_way.y - g_way.start_y) <= 0, near = dx * dx + dy * dy < (float)(NEAR * NEAR);
     if (jumping ? g_way.jumped_at && g_now - g_way.jumped_at > TAP_US && vz == 0 : near) { let_go(); report(jumping ? "landed" : "reached"); return 1; }
-    const int off = face(dx, dy);
+    const int off = face(dx, dy, g_view, TURN_FROM);
     const int straight = jumping && (g_way.jumped_at || dx * dx + dy * dy < (float)(STRAIGHT * STRAIGHT));      /* no turning at the take-off or in the air: it costs speed */
     if (straight) hold(&g_way.left, 0, VK_LEFT, SCAN_LEFT), hold(&g_way.right, 0, VK_RIGHT, SCAN_RIGHT);
     int forward = straight || (off < WALK_BELOW && off > -WALK_BELOW);
@@ -163,13 +209,11 @@ int walk_step(void)
     if (g_way.forward && !forward) g_way.stopped_at = g_now;
     if (forward && !g_way.forward && g_way.stopped_at && g_now - g_way.stopped_at < AGAIN_US) return 0;        /* forward twice in half a second is a dash */
     hold(&g_way.forward, forward, VK_FORWARD, SCAN_FORWARD);
-    const float mx = x - g_way.from_x, my = y - g_way.from_y;
-    if (mx * mx + my * my > (float)(MOVED * MOVED) || !forward) g_way.from_x = x, g_way.from_y = y, g_way.moved_at = g_now;
+    const int stuck = stands_still(x, y, forward);
     if (jumping) {
         if (!g_way.jumped_at && past && vz == 0) hold(&g_way.space, 1, VK_SPACE, SCAN_SPACE), g_way.jumped_at = g_now, report("jumps");
         else if (g_way.space && g_now - g_way.jumped_at > LONG_US) hold(&g_way.space, 0, VK_SPACE, SCAN_SPACE);
-    } else if (g_way.space && g_now - g_way.jumped_at > JUMP_US) hold(&g_way.space, 0, VK_SPACE, SCAN_SPACE);
-    else if (!g_way.space && forward && g_now - g_way.jumped_at > 2 * JUMP_US && g_now - g_way.moved_at > STUCK_US) hold(&g_way.space, 1, VK_SPACE, SCAN_SPACE), g_way.jumped_at = g_now;
+    } else hop(stuck), step_aside();
     if (g_config.verbose && g_now - g_way.told_at > TELL_US) g_way.told_at = g_now, report("on the way");
     return 0;
 }

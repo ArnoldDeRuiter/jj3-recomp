@@ -32,7 +32,7 @@ Bug fixes and changes on top of the original go in a menu where each one can be 
 - [x] **A controller** plays the game and works all its menus (decisions §19). Checked with SDL's virtual controller on Ubuntu; a real one, the TV and the Switch are untried.
 - [x] **Saving ended the game, and loading never worked**, both in the original too: `SaveGames` in `fixes.ini`, on by default (decisions §20).
 - [x] Three whole levels played from start to exit, jvillage, JCanyon and JCastle, into JCastleBas: `make levels` (decisions §23).
-  - [ ] JCastleBas: it wants swimming, lifts, a chain of switches and two bosses; the script cannot swim yet.
+  - [ ] JCastleBas: played by script in pieces as far as the wheel for the first water gate (decisions §23 has the way). Then come the water behind it, more levers, two lifts and the last boss.
   - [x] Three maps the original cannot play: `tomswamp`, `Autoplay` and `JRocket2Alec`. `BrokenMaps` in `fixes.ini`, on by default (decisions §21).
 - [x] **Frames get slower the longer a level runs**, even standing still: the original's own bug, a splash actor that is never destroyed (decisions §14). The correction is in the list of the fixes menu.
 - [x] Other targets: Raspberry Pi, Windows, webOS and the browser give the same pictures and sound as Ubuntu (`make targets`, decisions §12).

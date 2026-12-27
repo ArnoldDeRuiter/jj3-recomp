@@ -177,8 +177,16 @@ Nine seconds of jvillage at 640x480 on a laptop took 12.9 s of processor time be
 - Fixed key times do not work for this: one bite from a turtle and every later turn is off. So a script can name places instead. What follows waits until he is there; after a minute without arriving, or when he dies, the run stops with code 3.
   - `goto=X/Y` walks there and `dash=X/Y` dashes there.
   - `leap=X/Y` runs to this place and jumps off it, `jump=X/Y` the same from a dash. What follows waits until he lands. A leap covers about 500 units, a jump about 600.
-  - `fight=X/Y` shoots the enemy nearest to this place until it is dead.
+  - `fight=X/Y` shoots the enemy nearest to this place until it is dead. A shot flies the way the camera looks (`MyCameraRotation`), which is not quite the way he does, so that is what he aims with, by the arrow keys. Aimed by his own view, only enemies that walked into a shot were hit.
+  - Where he does not get on, he hops, and after three seconds steps aside. That gets him around a pillar, not around a building.
+  - `swim=X/Y/Z` swims there, up with the jump key and down with the duck key.
 - `runtime/walk.c` reads where the player and his enemy are from Unreal's own objects and uses the keys a player has: the arrows to turn, W, A, S, D, space and the left mouse button. Each step done is a `[walk]` line with his position and health; `--verbose` adds one a second.
 - A level's exit takes him to the next level, which also counts as arriving.
 - JCanyon's streams of lava cost 8 to 12 health a second, so he jumps over them: from a dash, where they are narrow, and over the last by a stone in its middle.
-- JCastle's exit is behind the throne room. The way: from the gallery down into the library, to the switch between its shelves, through the hidden door this opens into the great hall, past the trigger that unlocks the throne room, and there the red lizard, whose death opens the last door.
+- JCastle's exit is behind the throne room. The way: from the gallery down into the library, to the switch between its shelves, through the hidden door this opens into the great hall, past the trigger that unlocks the throne room, and there the red lizard, whose death opens the last door. Fight it from north of the round basin between the door and its throne: in the basin his shots hit the rim.
+- JCastleBas, not yet played to its end. The way so far:
+  - The lever at -150/1824 opens the trapdoor at 0/1640. From the hall below, go east along the bridge at y -1160. The pit on both sides of it kills.
+  - From 2720/-2500 swim through the tunnel by 2120/-3400, 640/-2860 and 370/-1960 into the flooded room, take the carrot on its floor at 140/-1249, and climb out at 300/-820.
+  - Along the ledge at y -560 to 2300/-600, down into the low hall, and along the corridor at y 0. Shoot the sentry tower at 4736/0 from 3900/0. The lever at 4864/420 opens a gate at 2240/-768, the one at 4864/-420 a cage with two carrots.
+  - Behind that gate a red lizard, whose death opens the lift's gate at 2032/-2000. The lift at 1590/-2420 takes five seconds up and soon goes down again.
+  - At the top a carrot at 1310/-1780, a turtle and two sentry towers, and at -430/-2540 the wheel for the water gate at -480/-3376, west in the tunnel.
