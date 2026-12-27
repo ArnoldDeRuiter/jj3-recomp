@@ -1,4 +1,4 @@
-/* The fixes menu (F10): drawn into the game's own picture, so it looks and works the same with both renderers and on every target. */
+/* The menus of fixes (F10) and extras (F8): drawn into the game's own picture, so it looks and works the same with both renderers and on every target. */
 #include "machine.h"
 #include "fixes.h"
 #include "panel.h"
@@ -6,8 +6,8 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { COLUMNS = 44, CELL_W = 6, CELL_H = 11, MARGIN = 8, MOST = 6 };
-enum { VK_BACK_KEY = 0x08, VK_ENTER = 0x0D, VK_ESC = 0x1B, VK_SPACEBAR = 0x20, VK_LEFT_KEY = 0x25, VK_UP_KEY, VK_RIGHT_KEY, VK_DOWN_KEY, VK_F10_KEY = 0x79 };
+enum { COLUMNS = 44, CELL_W = 6, CELL_H = 11, MARGIN = 8, MOST = 10 };
+enum { VK_PAGE_UP = 0x21, VK_PAGE_DOWN, VK_BACK_KEY = 0x08, VK_ENTER = 0x0D, VK_ESC = 0x1B, VK_SPACEBAR = 0x20, VK_LEFT_KEY = 0x25, VK_UP_KEY, VK_RIGHT_KEY, VK_DOWN_KEY, VK_F8_KEY = 0x77, VK_F10_KEY = 0x79 };
 #define PANEL 0x101C48u
 #define EDGE 0x3C8CFFu
 #define CHOSEN 0x20408Cu
@@ -17,7 +17,8 @@ enum { VK_BACK_KEY = 0x08, VK_ENTER = 0x0D, VK_ESC = 0x1B, VK_SPACEBAR = 0x20, V
 #define ON 0x60F070u
 #define OFF 0xFF7060u
 
-static int g_open, g_row;
+enum { FIXES = EXTRA_LISTS, PAGES };
+static int g_open, g_page = FIXES, g_rows[PAGES];      /* a page is a list of extras, or the fixes */
 static uint8_t g_took[256];                    /* keys whose press the menu took: it takes their release too */
 
 static uint32_t g_panel[(COLUMNS * CELL_W + 2 * MARGIN) * 8 * ((9 + MOST) * CELL_H + 2 * MARGIN) * 8];
@@ -36,31 +37,61 @@ static void text(int column, int y, const char *s, uint32_t colour)
     }
 }
 
+static int rows(void) { return g_page == FIXES ? fixes_count + 1 : extras_count[g_page]; }      /* below the fixes: the way to the extras, for a controller */
+
+static int draw_fixes(int y)
+{
+    const int at = g_rows[FIXES];
+    for (int k = 0; k <= fixes_count; k++, y += CELL_H) {
+        if (k == at) box(MARGIN / 2, y, g_w / g_scale - MARGIN, CELL_H, CHOSEN);
+        if (k == fixes_count) { text(1, y, "Extras", TEXT), text(26, y, "open", TITLE); continue; }
+        const int on = fix_is_on(k);
+        text(1, y, fixes[k].label, TEXT), text(26, y, on ? "on" : "off", on ? ON : OFF);
+        if (fixes[k].restart) text(31, y, "next start", FAINT);
+    }
+    y += CELL_H;
+    if (at == fixes_count) text(1, y, "Levels and things the game does not", TEXT), text(1, y + CELL_H, "lead to (F8).", TEXT);
+    else text(1, y, fixes[at].help[0], TEXT), text(1, y + CELL_H, fixes[at].help[1], TEXT);
+    return y + 3 * CELL_H;
+}
+
+static int draw_extras(int y)
+{
+    const Extra *list = extras[g_page];
+    const int count = rows(), at = g_rows[g_page], last = count > MOST ? count - MOST : 0;
+    const int first = at < MOST / 2 ? 0 : at - MOST / 2 > last ? last : at - MOST / 2;
+    for (int k = first; k < first + MOST; k++, y += CELL_H) {
+        if (k >= count) continue;
+        if (k == at) box(MARGIN / 2, y, g_w / g_scale - MARGIN, CELL_H, CHOSEN);
+        text(1, y, list[k].label, TEXT), text(28, y, list[k].kind, FAINT);
+    }
+    const int more_above = first > 0, more_below = first < last;
+    text(1, y, more_above && more_below ? "(more above and below)" : more_above ? "(more above)" : more_below ? "(more below)" : "", FAINT);
+    y += CELL_H + CELL_H / 2;
+    text(1, y, extras_said() ? extras_said() : list[at].help, extras_said() ? OFF : TEXT);
+    return y + 2 * CELL_H;
+}
+
 const unsigned *menu_picture(int width, int height, int *w, int *h)
 {
     if (!g_open) return panel_picture(width, height, w, h);
-    const int wide = COLUMNS * CELL_W + 2 * MARGIN, high = (fixes_count + 7) * CELL_H + 2 * MARGIN;
+    const int wide = COLUMNS * CELL_W + 2 * MARGIN, high = ((g_page == FIXES ? fixes_count + 1 : MOST) + 7) * CELL_H + 2 * MARGIN;
     g_scale = height / 240 < width / 320 ? height / 240 : width / 320;
     g_scale = g_scale < 1 ? 1 : g_scale > 8 ? 8 : g_scale;
     if (wide > width || high > height) return NULL;
     g_w = wide * g_scale, g_h = high * g_scale;
     box(0, 0, wide, high, EDGE), box(1, 1, wide - 2, high - 2, PANEL);
     int y = MARGIN;
-    text(0, y, "Fixes to the original game", TITLE), y += 2 * CELL_H;
-    for (int k = 0; k < fixes_count; k++, y += CELL_H) {
-        const int on = fix_is_on(k);
-        if (k == g_row) box(MARGIN / 2, y, wide - MARGIN, CELL_H, CHOSEN);
-        text(1, y, fixes[k].label, TEXT), text(26, y, on ? "on" : "off", on ? ON : OFF);
-        if (fixes[k].restart) text(31, y, "next start", FAINT);
-    }
-    y += CELL_H;
-    text(1, y, fixes[g_row].help[0], TEXT), text(1, y + CELL_H, fixes[g_row].help[1], TEXT), y += 3 * CELL_H;
-    text(1, y, "Up, down: choose  Enter: switch  F10: close", FAINT);
+    if (g_page == FIXES) text(0, y, "Fixes to the original game", TITLE);
+    else text(0, y, "Extras:", TITLE), text(9, y, "Levels", g_page == EXTRA_LEVELS ? TITLE : FAINT), text(18, y, "Things", g_page == EXTRA_THINGS ? TITLE : FAINT);
+    y = g_page == FIXES ? draw_fixes(y + 2 * CELL_H) : draw_extras(y + 2 * CELL_H);
+    text(1, y, g_page == FIXES ? "Up, down: choose  Enter: switch  F10: close" : "Left, right: list   Enter: go   F8: close", FAINT);
     *w = g_w, *h = g_h;
     return g_panel;
 }
 
 int menu_is_open(void) { return g_open; }
+void menu_close(void) { g_open = 0; }
 
 void menu_draw(void)
 {
@@ -80,15 +111,25 @@ int menu_key(unsigned vk, int down)
     if (colour_key(vk, down)) return 1;
     if (g_config.no_fixes) return 0;
     if (!down) { const int took = g_took[vk]; g_took[vk] = 0; return took; }
-    if (!g_open && vk != VK_F10_KEY) return 0;
-    const int again = g_took[vk];              /* held down: only moving repeats */
+    const int opens = vk == VK_F10_KEY ? FIXES : vk == VK_F8_KEY ? EXTRA_LEVELS : -1;
+    if (!g_open && opens < 0) return 0;
+    const int again = g_took[vk], count = rows();              /* held down: only moving repeats */
+    int *row = &g_rows[g_page];
     g_took[vk] = 1;
-    if (vk == VK_UP_KEY) g_row = (g_row + fixes_count - 1) % fixes_count;
-    else if (vk == VK_DOWN_KEY) g_row = (g_row + 1) % fixes_count;
+    if (!again) extras_forget();
+    if (vk == VK_UP_KEY) *row = (*row + count - 1) % count;
+    else if (vk == VK_DOWN_KEY) *row = (*row + 1) % count;
+    else if (g_page != FIXES && (vk == VK_PAGE_UP || vk == VK_PAGE_DOWN)) *row += vk == VK_PAGE_UP ? -(*row < MOST ? *row : MOST) : *row + MOST < count ? MOST : count - 1 - *row;
     else if (again) return 1;
-    else if (vk == VK_F10_KEY) g_open = !g_open;
-    else if (vk == VK_ESC || vk == VK_BACK_KEY) g_open = 0;
-    else if (vk == VK_ENTER || vk == VK_SPACEBAR || vk == VK_LEFT_KEY || vk == VK_RIGHT_KEY) fix_switch(g_row);
+    else if (opens >= 0) {
+        const int same = g_open && (g_page == FIXES) == (opens == FIXES);
+        g_open = !same;
+        if (!same && (opens == FIXES || g_page == FIXES)) g_page = opens;
+    } else if (vk == VK_ESC || vk == VK_BACK_KEY) g_open = 0;
+    else if (g_page == FIXES && *row == fixes_count) { if (vk == VK_ENTER || vk == VK_SPACEBAR) g_page = EXTRA_LEVELS; }
+    else if (g_page == FIXES) { if (vk == VK_ENTER || vk == VK_SPACEBAR || vk == VK_LEFT_KEY || vk == VK_RIGHT_KEY) fix_switch(*row); }
+    else if (vk == VK_LEFT_KEY || vk == VK_RIGHT_KEY) g_page = !g_page;
+    else if (vk == VK_ENTER || vk == VK_SPACEBAR) extras_choose(g_page, *row);
     return 1;
 }
 
@@ -103,7 +144,7 @@ static int window_key(int scancode, int down)
         return 1;
     }
 #endif
-    static const struct { int scancode; unsigned vk; } keys[] = { { SDL_SCANCODE_F10, VK_F10_KEY }, { SDL_SCANCODE_ESCAPE, VK_ESC }, { SDL_SCANCODE_UP, VK_UP_KEY },
+    static const struct { int scancode; unsigned vk; } keys[] = { { SDL_SCANCODE_F10, VK_F10_KEY }, { SDL_SCANCODE_F8, VK_F8_KEY }, { SDL_SCANCODE_ESCAPE, VK_ESC }, { SDL_SCANCODE_UP, VK_UP_KEY },
             { SDL_SCANCODE_DOWN, VK_DOWN_KEY }, { SDL_SCANCODE_LEFT, VK_LEFT_KEY }, { SDL_SCANCODE_RIGHT, VK_RIGHT_KEY }, { SDL_SCANCODE_RETURN, VK_ENTER },
             { SDL_SCANCODE_KP_ENTER, VK_ENTER }, { SDL_SCANCODE_SPACE, VK_SPACEBAR }, { SDL_SCANCODE_BACKSPACE, VK_BACK_KEY }, { SDL_SCANCODE_PAGEUP, 0x21 }, { SDL_SCANCODE_PAGEDOWN, 0x22 } };
     static uint8_t took[SDL_NUM_SCANCODES];
@@ -120,5 +161,5 @@ static int window_key(int scancode, int down)
 void menu_init(void)
 {
     hle_screen_key_hook = window_key;
-    if (g_config.window && !g_config.no_fixes) fprintf(stderr, "[fix] F10 opens the menu of fixes\n");
+    if (g_config.window && !g_config.no_fixes) fprintf(stderr, "[fix] F10 opens the menu of fixes, F8 that of extra levels and things\n");
 }

@@ -41,26 +41,15 @@ static void draw_view(void)
     forget_more();
 }
 
-static uint32_t call_method(uint32_t object, uint32_t va, int n, const uint32_t *args)
+uint32_t call_method(uint32_t object, uint32_t va, int n, const uint32_t *args)
 {
     g_ecx = object;
     return hle_call_guest(va, n, args);
 }
 
-static int is_a(uint32_t object, const char *name)
+int object_is_a(uint32_t object, const char *name)
 {
     for (uint32_t c = MEM32(object + OBJECT_CLASS); c; c = MEM32(c + SUPER)) if (object_is_named(c, name)) return 1;
-    return 0;
-}
-
-static uint32_t actor_field(const char *name)
-{
-    const uint32_t objects = MEM32(OBJECTS), count = MEM32(OBJECTS + 4);
-    for (uint32_t i = 0; i < count; i++) {
-        const uint32_t o = MEM32(objects + 4 * i);
-        if (o && object_is_named(o, name) && MEM32(o + OBJECT_OUTER) && object_is_named(MEM32(o + OBJECT_OUTER), "Actor")) return MEM32(o + PROPERTY_OFFSET);
-    }
-    hle_fatal("Actor has no %s", name);
     return 0;
 }
 
@@ -68,18 +57,18 @@ static uint32_t actor_field(const char *name)
 static void add_missing_start(uint32_t level)
 {
     static uint32_t spot;
-    const uint32_t objects = MEM32(OBJECTS), count = MEM32(OBJECTS + 4), in = actor_field("XLevel"), location = actor_field("Location");
-    const uint32_t flags = MEM32(START_CLASS + CLASS_DEFAULTS) + actor_field("bStatic");
+    const uint32_t objects = MEM32(OBJECTS), count = MEM32(OBJECTS + 4), in = class_field("Actor", "XLevel"), location = class_field("Actor", "Location");
+    const uint32_t flags = MEM32(START_CLASS + CLASS_DEFAULTS) + class_field("Actor", "bStatic");
     uint32_t args[13] = { START_CLASS, [11] = 1 };       /* class, name, owner, instigator, place, rotation, template, even if it touches something, remote */
     float nearest = 0.0f;
     int found = 0;
     if (!spot) spot = hle_va(hle_heap_alloc(12, 1));
     for (uint32_t i = 0; i < count; i++) {
         const uint32_t o = MEM32(objects + 4 * i);
-        if (!o || !is_a(o, "Actor") || MEM32(o + in) != level) continue;
-        if (is_a(o, "PlayerStart")) return;
+        if (!o || !object_is_a(o, "Actor") || MEM32(o + in) != level) continue;
+        if (object_is_a(o, "PlayerStart")) return;
         const float x = MEMF(o + location), y = MEMF(o + location + 4), away = x * x + y * y;
-        if (!is_a(o, "Light") || (found && away >= nearest)) continue;
+        if (!object_is_a(o, "Light") || (found && away >= nearest)) continue;
         const uint32_t size[6] = { WIDE, WIDE, HIGH, spot, 0, 0 };
         memcpy(hle_ptr(spot), hle_ptr(o + location), 12);
         if (call_method(level, FIND_SPOT, 6, size)) found = 1, nearest = away, memcpy(args + 4, hle_ptr(spot), 12);

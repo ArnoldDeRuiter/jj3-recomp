@@ -190,3 +190,16 @@ Nine seconds of jvillage at 640x480 on a laptop took 12.9 s of processor time be
   - Along the ledge at y -560 to 2300/-600, down into the low hall, and along the corridor at y 0. Shoot the sentry tower at 4736/0 from 3900/0. The lever at 4864/420 opens a gate at 2240/-768, the one at 4864/-420 a cage with two carrots.
   - Behind that gate a red lizard, whose death opens the lift's gate at 2032/-2000. The lift at 1590/-2420 takes five seconds up and soon goes down again.
   - At the top a carrot at 1310/-1780, a turtle and two sentry towers, and at -430/-2540 the wheel for the water gate at -480/-3376, west in the tunnel.
+
+## 24. Extras
+
+`runtime/extras.c` holds the lists behind F8, `runtime/menu.c` draws them. The key is free: the game binds it to `Orders`, a command for Unreal's bots that no script here has.
+
+- A level opens through `UGameEngine::SetClientTravel`, as the console's `open` does, but with an absolute address: a relative one would keep the `?load=` of a saved game.
+- A thing is made by `UObject::StaticLoadClass` and `ULevel::SpawnActor`, not by the console's `summon`: that one needs `bCheatsEnabled`, which nothing in the scripts turns on. It is tried at a few distances and heights in front of the player, and the menu says so when none has room.
+- Both wait for the end of the level's tick, as in the middle of it the game walks the list of actors that a new one is added to.
+- Which maps no exit leads to, and which classes no map holds, was read from the packages. The copy has the patch 1.3c in it, so some of them may be the patch's: its ReadMe calls `Q` a test map and `JLow` work in progress.
+- `BasicBlob`, `GiantBasicBlob`, `TinyBasicBlob` and `JazzTestCreature` have no mesh, and no package holds one for them. The four blobs in `JLow` are invisible for the same reason. Only `LavaBlob` has a model.
+- The bubble and lightning cells fit no weapon in their own tables, so they can be picked up but not fired. All others fire; the arrows, sound, stone and water have no mesh and cannot be seen.
+- `Maps` of this copy also holds an empty map in a file called `JMPAmazing`, without an ending, which Unreal finds before `JMPAmazing.unr`. The menu asks for the second. `Jazz3D.unr` is an older title and is not in the list.
+- Left out as there is nothing to see or do: `JazzTestCreature`, `JazzVehicleInventoryItem` ("Not implemented" in its script), and `JackrabbitGun` and `JazzNormalCell`, which Jazz always has.

@@ -10,6 +10,8 @@ Bug fixes and changes on top of the original go in a menu where each one can be 
   - [x] Why the volume does not save: a menu halves it on disk, and a game that ends there keeps the half (decisions §9). Corrected when the window closes.
 - [x] **Water splashes that never go away.** `JazzWaterSplash` has no life span, so jvillage slows down by the minute (decisions §14). `WaterSplashes=on` in `fixes.ini` or `--fix-splashes` corrects it.
 
+- [x] **Extras** (F8): every map, and the enemies, cells, weapons and boards that no level holds (decisions §24).
+
 ## Rendering
 
 - [x] Hardware rendering through Unreal's own `OpenGLDrv.dll`: `--opengl`, `make jj3-opengl` (decisions §11). Title, menus, the first level and walking work on Ubuntu.

@@ -13,7 +13,7 @@ static uint32_t g_location, g_view, g_camera, g_in, g_user, g_health, g_speed;  
 static struct { int x, y, z, how, taps, asides; uint64_t began_at, aside_until, tapped_at, moved_at, jumped_at, stopped_at, told_at; float start_x, start_y, from_x, from_y; int left, right, forward, back, side_left, side_right, space, dive, up, down, fire; } g_way;
 static uint32_t g_enemy, g_enemy_at;                      /* whom fight= shoots at */
 
-static uint32_t field(const char *class, const char *name)
+uint32_t class_field(const char *class, const char *name)
 {
     const uint32_t objects = MEM32(OBJECTS), count = MEM32(OBJECTS + 4);
     for (uint32_t i = 0; i < count; i++) {
@@ -34,14 +34,16 @@ static int find_player(void)
         const uint32_t o = MEM32(objects + 4 * i);
         for (uint32_t c = o ? MEM32(o + OBJECT_CLASS) : 0; c; c = MEM32(c + SUPER)) {
             if (!object_is_named(c, "PlayerPawn")) continue;
-            if (!g_user) g_user = field("PlayerPawn", "Player"), g_view = field("Pawn", "ViewRotation"), g_camera = field("JazzPlayer", "MyCameraRotation"), g_location = field("Actor", "Location"), g_in = field("Actor", "XLevel"), g_health = field("Pawn", "Health"), g_speed = field("Actor", "Velocity");
+            if (!g_user) g_user = class_field("PlayerPawn", "Player"), g_view = class_field("Pawn", "ViewRotation"), g_camera = class_field("JazzPlayer", "MyCameraRotation"), g_location = class_field("Actor", "Location"), g_in = class_field("Actor", "XLevel"), g_health = class_field("Pawn", "Health"), g_speed = class_field("Actor", "Velocity");
             if (MEM32(o + g_user) && MEM32(o + g_in)) { g_player = o, g_player_at = i; return 1; }
         }
     }
     return 0;
 }
 
-static const char *level_name(uint32_t level)
+uint32_t player_now(void) { return find_player() ? g_player : 0; }
+
+const char *level_name(uint32_t level)
 {
     static char name[64];
     const uint32_t outer = MEM32(level + OBJECT_OUTER), entry = outer ? MEM32(MEM32(NAMES) + 4 * MEM32(outer + OBJECT_NAME)) : 0;

@@ -61,9 +61,10 @@ int g_fix_saves;
 static uint32_t g_ticking;                     /* the level whose tick runs; at other times its list is only a leftover, as for a quick save from the keyboard */
 static void level_tick(void)                   /* ULevel::Tick(type, seconds) */
 {
-    g_ticking = g_ecx;
+    const uint32_t level = g_ticking = g_ecx;
     recomp_lookup(LEVEL_TICK)();
     g_ticking = 0;
+    extras_tick(level);
 }
 
 static void save_game(void)                    /* UGameEngine::SaveGame(slot) */
