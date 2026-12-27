@@ -59,6 +59,7 @@ static int SDLCALL take(void *unused, SDL_Event *e)
 {
     (void)unused;
     if (e->type == SDL_QUIT) { g_closing = 1; return 0; }
+    if (g_config.script && ((e->type >= SDL_KEYDOWN && e->type <= SDL_MOUSEWHEEL) || (e->type == SDL_WINDOWEVENT && e->window.event != SDL_WINDOWEVENT_CLOSE && e->window.event != SDL_WINDOWEVENT_EXPOSED))) return 0;      /* a script plays alone, the same with a window as without */
     if (!g_relative) return 1;
     if (e->type == SDL_MOUSEMOTION) { g_dx += e->motion.xrel, g_dy += e->motion.yrel; return 0; }
     if (e->type != SDL_MOUSEBUTTONDOWN && e->type != SDL_MOUSEBUTTONUP) return 1;
@@ -78,7 +79,7 @@ void mouse_pump(void)
         g_closing = 0, g_keep_volume = fixes_paused_volume();
         if (g_draw_window) hle_post_message(g_draw_window, 0x10u, 0, 0); else hle_exit(0);   /* WM_CLOSE */
     }
-    const int want = g_taken && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS);
+    const int want = g_taken && !g_config.script && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS);
     if (want != g_relative) {
         static int refused;
         if (want && refused) return;
