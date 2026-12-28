@@ -23,7 +23,7 @@ uint32_t player_now(void);                     /* walk.c: the player's own pawn,
 const char *level_name(uint32_t level);        /* walk.c */
 
 /* Core's table of objects (its export GObjObjects), and the fields of Unreal 400's objects, classes and properties. */
-enum { OBJECTS = 0x1029BC80, OBJECT_OUTER = 0x18, OBJECT_NAME = 0x20, OBJECT_CLASS = 0x24, SUPER = 0x28, PROPERTY_OFFSET = 0x48, CLASS_DEFAULTS = 0x4D4 };
+enum { OBJECTS = 0x1029BC80, OBJECT_OUTER = 0x18, OBJECT_NAME = 0x20, OBJECT_CLASS = 0x24, SUPER = 0x28, PROPERTY_OFFSET = 0x48, PROPERTY_MASK = 0x5C, CLASS_DEFAULTS = 0x4D4 };
 int object_is_named(uint32_t object, const char *name);
 
 /* menu.c: F10 */

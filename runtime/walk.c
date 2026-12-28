@@ -10,7 +10,7 @@ enum { VK_LEFT = 0x25, VK_RIGHT = 0x27, VK_FORWARD = 'W', VK_BACK = 'S', VK_SIDE
 enum { NAMES = 0x10293848, NAME_TEXT = 12, TURN_FROM = 1200, LOOK_FROM = 400, WALK_BELOW = 6000, NEAR = 40, DEEP = 60, MOVED = 25, STUCK_US = 450000, JUMP_US = 300000, AGAIN_US = 600000, TELL_US = 1000000, TAP_US = 90000, STRAIGHT = 100, LONG_US = 700000, AIMED = 1500, TOO_CLOSE = 200, CLOSE = 500, IN_RANGE = 900, STOREY = 800, CLEAR = 350, CLEAR_HIGH = 150, CLEAR_US = 12000000, SIDE_US = 500000, ASIDE_US = 3000000, FIRE_US = 2500000, LOAD_US = 3500000 };
 static uint32_t g_player, g_player_at, g_level;          /* the player, its place in the table of objects, and its level */
 static uint32_t g_location, g_view, g_camera, g_in, g_user, g_health, g_speed;    /* offsets of the fields */
-static struct { int x, y, z, how, taps, asides; uint64_t began_at, aside_until, tapped_at, moved_at, jumped_at, stopped_at, told_at; float start_x, start_y, from_x, from_y; int left, right, forward, back, side_left, side_right, space, dive, up, down, fire; } g_way;
+static struct { int x, y, z, how, taps, asides; uint64_t began_at, aside_until, tapped_at, moved_at, jumped_at, stopped_at, told_at, pressed_at; float start_x, start_y, from_x, from_y; int left, right, forward, back, side_left, side_right, space, dive, up, down, fire; } g_way;
 static uint32_t g_enemy, g_enemy_at;                      /* whom fight= and shoot= shoot at */
 
 uint32_t class_field(const char *class, const char *name)
@@ -194,6 +194,19 @@ static int swim(float dx, float dy, float dz)
     return 0;
 }
 
+/* The first cell, gem or weapon opens a message that takes his keys away until a player presses fire. */
+static int message_open(void)
+{
+    static uint32_t field, mask;
+    const uint32_t objects = MEM32(OBJECTS), count = MEM32(OBJECTS + 4);
+    for (uint32_t i = 0; !mask && i < count; i++) {
+        const uint32_t o = MEM32(objects + 4 * i);
+        if (o && object_is_named(o, "bShowTutorial") && MEM32(o + OBJECT_OUTER) && object_is_named(MEM32(o + OBJECT_OUTER), "JazzPlayer")) field = MEM32(o + PROPERTY_OFFSET), mask = MEM32(o + PROPERTY_MASK);
+    }
+    if (!mask) hle_fatal("JazzPlayer has no bShowTutorial");
+    return (MEM32(g_player + field) & mask) != 0;
+}
+
 /* Once a frame until it says 1: there, or taken to another level on the way. -1: he died. */
 int walk_step(void)
 {
@@ -202,6 +215,12 @@ int walk_step(void)
     if (!g_level) g_level = level;
     if (level != g_level) { let_go(); report("arrived"); return 1; }
     if ((int32_t)MEM32(g_player + g_health) <= 0) return -1;
+    if (message_open()) {
+        const int down = g_way.fire;
+        let_go(), g_way.moved_at = g_now;
+        if (!down && g_now - g_way.pressed_at > AGAIN_US) fire(1), g_way.pressed_at = g_now, report("closes a message");
+        return 0;
+    }
     if (g_way.how >= WALK_FIGHTING && g_way.how <= WALK_CLEARING) return fight();
     const float x = MEMF(g_player + g_location), y = MEMF(g_player + g_location + 4), dx = (float)g_way.x - x, dy = (float)g_way.y - y;
     if (g_way.how == WALK_SWIMMING) return swim(dx, dy, (float)g_way.z - MEMF(g_player + g_location + 8));
