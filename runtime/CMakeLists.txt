@@ -37,6 +37,13 @@ endif()
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
 set(layer ${PCRECOMP_DIR}/runtime/win32hle)
+# Lifted code keeps the x86's registers and floating-point stack in locals, and the guest's memory starts at a known address (decisions §25).
+add_compile_definitions(RECOMP_LOCAL_REGS RECOMP_X87_RING RECOMP_X87_LOCAL RECOMP_NO_ICALL_TRACE)
+if(JAZZ_TARGET MATCHES "^(webos|wasm)$")
+  add_compile_definitions(RECOMP_FLAT_MEMORY)
+elseif(JAZZ_TARGET MATCHES "^(ubuntu|raspberrypi)$" AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+  add_compile_definitions(RECOMP_MEM_BASE=0x1000000000)
+endif()
 set(headers ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/compat ${GEN_DIR}/include ${PCRECOMP_DIR}/runtime/recomp32 ${layer})
 
 if(JAZZ_TARGET STREQUAL "windows")
@@ -75,6 +82,9 @@ if(JAZZ_TARGET STREQUAL "wasm")
   list(APPEND vectors -msimd128 -msse2)
 endif()
 set_source_files_properties(${mmx} PROPERTIES COMPILE_OPTIONS "${vectors}")
+# Fire's code patches itself, and gcc 12 needs over 7 GB for one such body with its registers in locals.
+file(GLOB fire ${GEN_DIR}/src/fire/*.c)
+set_source_files_properties(${fire} PROPERTIES COMPILE_OPTIONS "-URECOMP_LOCAL_REGS;-URECOMP_X87_LOCAL")
 if(CMAKE_C_COMPILER_ID MATCHES "Clang")
   target_compile_options(gen PRIVATE -Wno-self-assign)            # mov eax, eax lifts to eax = eax
 endif()

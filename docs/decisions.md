@@ -215,3 +215,19 @@ Nine seconds of jvillage at 640x480 on a laptop took 12.9 s of processor time be
 - The bubble and lightning cells fit no weapon in their own tables, so they can be picked up but not fired. All others fire; the arrows, sound, stone and water have no mesh and cannot be seen.
 - `Maps` of this copy also holds an empty map in a file called `JMPAmazing`, without an ending, which Unreal finds before `JMPAmazing.unr`. The menu asks for the second. `Jazz3D.unr` is an older title and is not in the list.
 - Left out as there is nothing to see or do: `JazzTestCreature`, `JazzVehicleInventoryItem` ("Not implemented" in its script), and `JackrabbitGun` and `JazzNormalCell`, which Jazz always has.
+
+## 25. Speed over a long play
+
+Played through three levels by script (`tests/levels.txt`), a second of the game cost about the same processor time at the end as at the start (1.2 to 1.9 s before the change below, with another copy running beside it); only the splashes of §14 add to it, up to 1 s more by the end of jvillage. So nothing else piles up. The cost itself was spread thin over the lifted code, which kept the x86's registers in global variables and read them back after every write to the guest's memory.
+
+pcrecomp has switches against that, now on for every target (`runtime/CMakeLists.txt`): `RECOMP_LOCAL_REGS` and `RECOMP_X87_LOCAL` keep the registers and the floating-point stack in a function's own variables between calls, and the guest's memory starts at a fixed address on 64-bit Linux (`RECOMP_MEM_BASE`) or at 0 in 32-bit programs (`RECOMP_FLAT_MEMORY`). Windows, macOS and the Switch keep the address in a variable, as a fixed one might be taken there.
+
+Six seconds of a level at 640x480, with loading, in seconds of processor time on a laptop:
+
+| Level | Before | After |
+|---|---|---|
+| jvillage | 6.8 | 3.5 |
+| jcanyon | 5.0 | 2.8 |
+| jcastle | 5.4 | 2.8 |
+
+Our exception code continues in a catch from inside the search for an indirect call's target, and reads `ebp` there, so `runtime/machine.h` writes the registers back before each such search. Without that the first caught exception ended the program. `Fire.dll` stays without the switches: its code patches itself, and gcc 12 needed over 7 GB of memory for one such body.

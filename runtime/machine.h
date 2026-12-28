@@ -25,6 +25,9 @@ static recomp_ehframe_t *const _ehf_live __attribute__((unused)) = 0;
     recomp_eh_push(&_ehf);                                                    \
     if (setjmp(_ehf.jb)) { RECOMP_REGS_IN(); _flag_k = FK_NONE; RECOMP_X87_CLEAR(); \
                            _itail_tgt = _ehf.resume; goto _ljump; }
+/* The search for an indirect call's target may continue in a catch instead (seh.c), which reads the registers. */
+#undef RECOMP_RESOLVE_SITE
+#define RECOMP_RESOLVE_SITE(va) (RECOMP_FLAGS_OUT(), RECOMP_REGS_OUT(), recomp_resolve(va))
 #undef RECOMP_TAIL_CALL
 #define SEH_LEAVE(fn) if (_ehf_live) { const int _kept = seh_keeps(_ehf_live); if (_kept) (fn)(); recomp_eh_pop(_ehf_live); if (_kept) return; }
 #if defined(__clang__) && defined(__has_attribute) && __has_attribute(musttail)
