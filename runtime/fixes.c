@@ -116,6 +116,12 @@ int fixes_paused_volume(void)
     return volume >= 1.0f && volume <= 255.0f ? (int)volume : -1;
 }
 
+#ifdef TARGET_WEBOS
+enum { SLOW_PROCESSOR = 1 };      /* a TV's can't keep up with the software renderer */
+#else
+enum { SLOW_PROCESSOR = 0 };
+#endif
+
 const Fix fixes[] = {
     { "MusicVolume", &g_config.fix_music, 1, 1, "Music volume", { "Music at volume 0 starts at 160.", "Turn this off if you want no music." },
       "; Music at volume 0 starts at 160. The patch ships it at 0, and the game can save 0 again by itself.\n"
@@ -126,7 +132,7 @@ const Fix fixes[] = {
       "; Maps without a starting place for the player can be played, and one with too much in view no longer crashes.\n" },
     { "WaterSplashes", &g_config.fix_splashes, 0, 0, "Short water splashes", { "Splashes go away after a second. Without", "this a level gets slower and slower." },
       "; Water splashes go away after a second. The original keeps every one, so a level gets slower the longer it runs.\n" },
-    { "OpenGL", &g_config.opengl, 0, 1, "OpenGL", { "Draw with the graphics card: smoother and", "faster." },
+    { "OpenGL", &g_config.opengl, SLOW_PROCESSOR, 1, "OpenGL", { "Draw with the graphics card: smoother and", "faster." },
       "; Draw with the graphics card: smoother and faster.\n" },
     { "OpenGLBrightness", &g_config.fix_brightness, 1, 0, "OpenGL brightness", { "The Brightness setting works with OpenGL.", "Without this OpenGL is darker." },
       "; The Brightness setting in the options works with OpenGL as it does without. The original's OpenGL ignores it and is darker.\n" } };

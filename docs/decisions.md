@@ -107,7 +107,7 @@ pcrecomp also keeps the mouse inside the picture with `SDL_SetWindowMouseRect`. 
 
 Changes to the original are switches in `fixes.ini` in the save folder, one `Name=on` or `Name=off` line each with a comment that says what it changes. The first start writes it, and a switch added later is appended with its default to a file that lacks it.
 
-- On by default: `MusicVolume`, as the game has no music without it, `SaveGames` and `BrokenMaps`, as without them the game ends, and `OpenGLBrightness`, as it only matters to who chose OpenGL. Off: `WaterSplashes` and `OpenGL`.
+- On by default: `MusicVolume`, as the game has no music without it, `SaveGames` and `BrokenMaps`, as without them the game ends, and `OpenGLBrightness`, as it only matters to who chose OpenGL. Off: `WaterSplashes` and `OpenGL`. On a TV `OpenGL` is on by default: on an LG G5 the software renderer drops frames in the menu, and OpenGL is smooth.
 - `--fix-splashes` and `--opengl` turn a fix on whatever the file says. `--no-fixes` does not read the file and corrects nothing by itself.
 - Scripted runs neither read nor write the file, so comparisons do not depend on what a player chose. They use the defaults.
 - With `--headless` the file's `OpenGL` is ignored, as there is no window to draw in.
