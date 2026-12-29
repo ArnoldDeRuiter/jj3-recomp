@@ -2,6 +2,7 @@
 #include "machine.h"
 #include "host.h"
 #include "pad.h"
+#include "panel.h"
 #include <SDL.h>
 #include <string.h>
 
@@ -58,6 +59,12 @@ void mouse_move(int dx, int dy)
     hle_input_mouse(0x200u, x + dx, y + dy);                                     /* WM_MOUSEMOVE */
 }
 
+void mouse_shoot(int down)                    /* the left button, where the cursor is */
+{
+    int x, y;
+    hle_input_position(&x, &y), hle_input_mouse(down ? 0x201u : 0x202u, x, y);
+}
+
 #ifdef TARGET_WEBOS
 /* The Magic Remote points, and its pointer stops at the picture's edge: moving it aims, and near a side it keeps turning. */
 enum { POINTER_SHOWN = 484, POINTER_HIDDEN = 485, REST_MS = 3000, SIDE_PERCENT = 15, TURN_PER_SECOND = 900 };
@@ -83,6 +90,17 @@ static void pointer_turn(SDL_Window *window)
     if (!in) { rest = 0; return; }
     rest += (float)in / (float)side * TURN_PER_SECOND * (float)passed / 1000;
     g_dx += (int)rest, rest -= (float)(int)rest;
+}
+#endif
+
+#ifdef TARGET_WEBOS
+/* The game hides the cursor in play, but whoever aims with a pointer has to see it. A panel shows its own. */
+static void pointer_show(int play)
+{
+    static int shown;
+    if (play && SDL_ShowCursor(SDL_QUERY) != SDL_ENABLE) SDL_SetCursor(SDL_GetDefaultCursor()), SDL_ShowCursor(SDL_ENABLE), shown = 1;
+    if (!play && shown && !panel_root()) SDL_ShowCursor(SDL_DISABLE);
+    if (!play) shown = 0;
 }
 #endif
 
@@ -117,7 +135,12 @@ void mouse_pump(void)
         g_closing = 0, g_keep_volume = fixes_paused_volume();
         if (g_draw_window) hle_post_message(g_draw_window, 0x10u, 0, 0); else hle_exit(0);   /* WM_CLOSE */
     }
+#ifdef TARGET_WEBOS
+    const int want = g_taken && !g_config.script;                                /* an app on a TV has the whole screen */
+    pointer_show(want);
+#else
     const int want = g_taken && !g_config.script && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS);
+#endif
     if (want != g_relative) {
         static int refused;
         if (want && refused) return;

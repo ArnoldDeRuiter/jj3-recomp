@@ -2,6 +2,7 @@
 #include "machine.h"
 #include "fixes.h"
 #include "panel.h"
+#include "pad.h"
 #include <SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -133,6 +134,25 @@ int menu_key(unsigned vk, int down)
     return 1;
 }
 
+/* A TV remote has only arrows and OK, and the game walks with W, A, S and D. A key held lets go of what it pressed. */
+int g_arrows_walk;
+static int walk_key(int scancode, int down)
+{
+    static const struct { int scancode; uint8_t vk, scan; } keys[] = { { SDL_SCANCODE_UP, 'W', 0x11 }, { SDL_SCANCODE_LEFT, 'A', 0x1E }, { SDL_SCANCODE_DOWN, 'S', 0x1F }, { SDL_SCANCODE_RIGHT, 'D', 0x20 },
+            { SDL_SCANCODE_RETURN, 0, 0 } };      /* 0: shoot */
+    static uint8_t held[sizeof keys / sizeof *keys];
+    for (size_t k = 0; k < sizeof keys / sizeof *keys; k++) {
+        if (keys[k].scancode != scancode) continue;
+        const int was = held[k];
+        if (!was && (!down || !g_arrows_walk || !mouse_taken() || g_open || panel_root() || SDL_GetModState() & KMOD_ALT)) return 0;
+        held[k] = (uint8_t)down;
+        if (keys[k].vk) hle_input_key(down, keys[k].vk, keys[k].scan);
+        else if (was != down) mouse_shoot(down);
+        return 1;
+    }
+    return 0;
+}
+
 /* The window's keys come as SDL's: those the menu knows, as Windows' codes; any other is only kept from the game while it is open. */
 static int window_key(int scancode, int down)
 {
@@ -144,6 +164,7 @@ static int window_key(int scancode, int down)
         return 1;
     }
 #endif
+    if (walk_key(scancode, down)) return 1;
     static const struct { int scancode; unsigned vk; } keys[] = { { SDL_SCANCODE_F10, VK_F10_KEY }, { SDL_SCANCODE_F8, VK_F8_KEY }, { SDL_SCANCODE_ESCAPE, VK_ESC }, { SDL_SCANCODE_UP, VK_UP_KEY },
             { SDL_SCANCODE_DOWN, VK_DOWN_KEY }, { SDL_SCANCODE_LEFT, VK_LEFT_KEY }, { SDL_SCANCODE_RIGHT, VK_RIGHT_KEY }, { SDL_SCANCODE_RETURN, VK_ENTER },
             { SDL_SCANCODE_KP_ENTER, VK_ENTER }, { SDL_SCANCODE_SPACE, VK_SPACEBAR }, { SDL_SCANCODE_BACKSPACE, VK_BACK_KEY }, { SDL_SCANCODE_PAGEUP, 0x21 }, { SDL_SCANCODE_PAGEDOWN, 0x22 } };

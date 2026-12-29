@@ -100,6 +100,8 @@ The behaviour is the original's, so it stays the default. `--fix-splashes` (`mak
 WinDrv adds up every waiting move, each from the centre. Windows merges waiting moves into one and pcrecomp does not, so the next move is held until the game has put the cursor back (or for a tenth of a second).
 
 - On a TV the remote gives a pointer that stops at the picture's edge, not movement alone. `runtime/mouse.c` takes the difference between two places as movement, and turns on by itself, up to 900 pixels a second, while the pointer rests in the outer 15% at a side. That ends 3 seconds after its last movement, or when the TV hides it.
+- The game hides the cursor in play, so on a TV the runtime shows the system's while the game has the mouse.
+- `User.ini` turns and looks with the arrows and walks with W, A, S and D, which a remote lacks. With `ArrowsWalk` the arrows press those in play. OK is a click only while the pointer is visible and Enter otherwise, so Enter presses the left button too.
 
 pcrecomp sends a closed window (its button, or a terminate signal) as `WM_CLOSE` to the first window the game made, which for Unreal is a hidden dialog, so nothing happened. The event filter in `runtime/mouse.c` takes it and sends it to the window the game draws in, and Unreal shuts down. That had never run before, and it needed one more function: a destructor that is a single `ret` behind the linker's jump table, which the function finder leaves out. `tools/lift.py` now adds all of those (`bare_returns`).
 

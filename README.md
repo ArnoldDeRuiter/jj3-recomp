@@ -80,6 +80,7 @@ start right away. A `local.mk` with `GAME = /path/to/your/jj3` saves typing it.
 | `WaterSplashes=on` | water splashes go away after a second, so a level does not get slower the longer it runs | off |
 | `OpenGL=on` | draws with the graphics card | off, on a TV on |
 | `OpenGLBrightness=on` | the Brightness option works with OpenGL as it does without | on |
+| `ArrowsWalk=on` | in play the arrow keys walk and Enter shoots; off, they turn and look | off, on a TV on |
 
 `--no-fixes` starts once without any of them, and without the menu.
 
@@ -151,8 +152,8 @@ compiles and lifts them, `tests/test_wine.py` holds the result against the same 
 
 Copy your game to a USB stick as the folder `jazz/jj3`. Saves go to `jazz/saves/` on the stick, or to the TV if the stick can't be written to.
 
-Remote: move its pointer to look and aim, hold it near the left or right edge to keep turning, and OK shoots. The arrows walk and turn, channel up
-opens the fixes menu, channel down is Esc, and Back and Home leave the game. A gamepad is still easier for jumping.
+Remote: the arrows walk and OK shoots. Move its pointer to look and aim, and hold it near the left or right edge to keep turning. Channel up
+opens the fixes menu, channel down is Esc, and Back and Home leave the game. To turn and look with the arrows instead, switch off "Arrows walk" in the fixes menu. A gamepad is still easier for jumping.
 
 The package needs a TV with a 64-bit ARM processor. For an older one, add `-DWEBOS_CPU=cortex-a9` to the `scripts/recompile.sh webos` command.
 

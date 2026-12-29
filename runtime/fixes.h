@@ -14,7 +14,7 @@ int fix_is_on(int k);                          /* now, or for one that waits, fr
 void fix_switch(int k);                        /* the other way, also in fixes.ini */
 
 recomp_func_t fixes_replaces(uint32_t va);      /* the game's function at this address, corrected, or NULL */
-extern int g_fix_saves, g_fix_maps;
+extern int g_fix_saves, g_fix_maps, g_arrows_walk;
 recomp_func_t maps_replaces(uint32_t va);      /* maps.c */
 uint32_t call_method(uint32_t object, uint32_t va, int n, const uint32_t *args);     /* maps.c: a function of the game's own */
 int object_is_a(uint32_t object, const char *name);                         /* maps.c: of this class or one that extends it */

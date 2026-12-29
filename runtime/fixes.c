@@ -117,9 +117,9 @@ int fixes_paused_volume(void)
 }
 
 #ifdef TARGET_WEBOS
-enum { SLOW_PROCESSOR = 1 };      /* a TV's can't keep up with the software renderer */
+enum { SLOW_PROCESSOR = 1, REMOTE = 1 };      /* a TV's can't keep up with the software renderer, and its remote has no W, A, S and D */
 #else
-enum { SLOW_PROCESSOR = 0 };
+enum { SLOW_PROCESSOR = 0, REMOTE = 0 };
 #endif
 
 const Fix fixes[] = {
@@ -135,7 +135,9 @@ const Fix fixes[] = {
     { "OpenGL", &g_config.opengl, SLOW_PROCESSOR, 1, "OpenGL", { "Draw with the graphics card: smoother and", "faster." },
       "; Draw with the graphics card: smoother and faster.\n" },
     { "OpenGLBrightness", &g_config.fix_brightness, 1, 0, "OpenGL brightness", { "The Brightness setting works with OpenGL.", "Without this OpenGL is darker." },
-      "; The Brightness setting in the options works with OpenGL as it does without. The original's OpenGL ignores it and is darker.\n" } };
+      "; The Brightness setting in the options works with OpenGL as it does without. The original's OpenGL ignores it and is darker.\n" },
+    { "ArrowsWalk", &g_arrows_walk, REMOTE, 0, "Arrows walk", { "The arrows walk and Enter (OK) shoots.", "Without this the arrows turn and look." },
+      "; In play the arrow keys walk and Enter (OK on a TV remote) shoots. Without this the arrows turn and look, and W, A, S and D walk.\n" } };
 enum { SWITCHES = sizeof fixes / sizeof *fixes };
 const int fixes_count = SWITCHES;
 static int g_next_start[SWITCHES];             /* what fixes.ini says, for the switches read only at the start */
