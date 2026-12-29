@@ -99,6 +99,8 @@ The behaviour is the original's, so it stays the default. `--fix-splashes` (`mak
 
 WinDrv adds up every waiting move, each from the centre. Windows merges waiting moves into one and pcrecomp does not, so the next move is held until the game has put the cursor back (or for a tenth of a second).
 
+- On a TV the remote gives a pointer that stops at the picture's edge, not movement alone. `runtime/mouse.c` takes the difference between two places as movement, and turns on by itself, up to 900 pixels a second, while the pointer rests in the outer 15% at a side. That ends 3 seconds after its last movement, or when the TV hides it.
+
 pcrecomp sends a closed window (its button, or a terminate signal) as `WM_CLOSE` to the first window the game made, which for Unreal is a hidden dialog, so nothing happened. The event filter in `runtime/mouse.c` takes it and sends it to the window the game draws in, and Unreal shuts down. That had never run before, and it needed one more function: a destructor that is a single `ret` behind the linker's jump table, which the function finder leaves out. `tools/lift.py` now adds all of those (`bare_returns`).
 
 pcrecomp also keeps the mouse inside the picture with `SDL_SetWindowMouseRect`. On X11, SDL does that with XFixes pointer barriers, and the server refuses one past the screen's edge with `BadValue`, which ends the program: a window bigger than the screen stopped the game as soon as it got the focus. `screen.c` is compiled to call `mouse_window_rect` instead, which sets no rectangle on X11. The window's grab still holds the mouse there, black bars included.
