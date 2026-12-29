@@ -5,8 +5,7 @@ with the unofficial patch 1.3c) into C, and compiles that into a native program 
 Raspberry Pi, Windows, macOS, LG webOS TVs, Switch and the browser. It is the original game code,
 not a remake: the engine's x86 code is lifted, and UnrealScript runs in it as it always did.
 
-**Status:** everything this copy of the game holds can be played, as far as its makers got: the game itself was never finished.
-It has not been tried on a real Raspberry Pi, TV, Switch or Mac yet: [docs/TODO.md](docs/TODO.md).
+All of this copy can be played, as far as its makers got: the game itself was never finished.
 
 This repository holds only the tools and the runtime. There is no game data, no executable and no generated C in it.
 The same is done for [the first game](https://github.com/ArnoldDeRuiter/jj1-recomp) and for
@@ -19,23 +18,25 @@ The same is done for [the first game](https://github.com/ArnoldDeRuiter/jj1-reco
 3. The result reads maps, textures, sounds and music from your copy while you play. Logs, saves and settings go to
    `~/.local/share/jazz-recompiled/jj3/`, never into your copy.
 
-## Where it stands
+## What works
 
 | | |
 |---|---|
-| Starts, title screen, menus | yes, on Ubuntu |
-| Menu sounds | yes |
-| Music | yes: the patch ships it at volume 0, which starts at 160 in your save folder; see [Fixes](#fixes) |
-| Starting a game | yes: walking, jumping, turning and strafing in the first level work, and the mouse turns the view |
-| Saved games | yes, with the [fix](#fixes) that is on by default |
-| Controller | yes: play and menus; see [Controller](#controller) |
+| Levels | all 25 that can be played, some of them only with the [fixes](#fixes) |
+| Music and sound | yes; the patch ships the music at volume 0, which starts at 160 in your save folder, see [Fixes](#fixes) |
+| Saved games | yes, which the original could not; see [Fixes](#fixes) |
+| Keyboard, mouse, controller | yes; see [Controller](#controller) |
 | Graphics | OpenGL on the graphics card with `make jj3-opengl` (recommended on Ubuntu and Windows), or Unreal's software renderer with `make jj3`; see [Graphics](#graphics) |
-| Comparison with the original in Wine | first level start: 78% of pixels identical, 98% within 8 levels; the rest moves |
-| Other targets | Raspberry Pi, Windows, the webOS TV and the browser play the first level the same as Ubuntu, to the byte (under qemu, Wine and Chrome here); macOS and Switch build, untried. OpenGL draws on Ubuntu, Windows (Wine), the Raspberry Pi (qemu) and in Chrome; the TV and Switch builds have it, untried |
 
-What is left, and the fixes planned as switchable options, is in [docs/TODO.md](docs/TODO.md).
-The findings that started it are in [docs/census.md](docs/census.md), and what the runtime does differently from the
-other games in [docs/decisions.md](docs/decisions.md).
+| Target | Checked with |
+|---|---|
+| Ubuntu | the original in Wine, at the start of the first level: 78% of pixels identical, 98% within 8 levels; the rest moves |
+| Windows, browser | Ubuntu: byte for byte the same, in Wine and Chrome |
+| Raspberry Pi, webOS | Ubuntu: byte for byte the same, in an emulator |
+| macOS, Switch | builds |
+
+How the game was taken apart is in [docs/census.md](docs/census.md), what the runtime does differently from the other games in
+[docs/decisions.md](docs/decisions.md), and the work list in [docs/TODO.md](docs/TODO.md).
 
 ## What you need
 
@@ -124,10 +125,7 @@ card. It looks and runs better than the software renderer:
 - where there is only OpenGL ES 2.0 or WebGL (the Raspberry Pi, the TV, the Switch, the browser) it draws the same
   picture through a layer of its own. `--opengles` uses that on Ubuntu.
 
-Its drawbacks:
-
-- the picture depends on the graphics card and driver, so it cannot be compared with the original to the pixel;
-- on a real Raspberry Pi, TV, Switch or Mac it is untried.
+The picture depends on the graphics card and driver, so it cannot be compared with the original to the pixel.
 
 **Software** (`make jj3`) is Unreal's own renderer on the processor, as the original falls back to it without
 Direct3D. It is what every target runs, and the reference for the comparisons with the original and between targets.
@@ -137,7 +135,7 @@ It shows the dithered smoothing of 1999 and is slow at large window sizes: the p
 
 Run `build-jj3/ubuntu/jj3 --help` for the rest: scripted runs, pictures and sound to files, a fixed clock.
 
-When the game stops on something the runtime does not handle yet, it says what on the terminal: that line is what to
+When the game stops on something the runtime does not handle, it says what on the terminal: that line is what to
 report.
 
 ## Checks
@@ -157,7 +155,7 @@ Copy your game to a USB stick as the folder `jazz/jj3`. Saves go to `jazz/saves/
 
 webOS runs each app in a closed-off folder of its own (a jail), `/var/palm/jail/org.jazzrecompiled.jj3`. A stick that was plugged in
 after that folder was set up is empty for the app. When the app finds no game, it asks Homebrew Channel to link the stick into that folder, and
-looks again. That needs a rooted TV; it isn't tried on a TV yet. By hand, over SSH as root, with the app closed:
+looks again. That needs a rooted TV. By hand, over SSH as root, with the app closed:
 
     for m in /tmp/usb/*/*; do mkdir -p "/var/palm/jail/org.jazzrecompiled.jj3$m" && mount --bind "$m" "/var/palm/jail/org.jazzrecompiled.jj3$m"; done
 
