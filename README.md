@@ -145,6 +145,20 @@ GitHub never sees the game. It plays `tests/stand-in/` instead, a small Windows 
 compiles and lifts them, `tests/test_wine.py` holds the result against the same program in Wine, and
 `tests/test_targets.py --stand-in` holds every target against Ubuntu.
 
+## LG webOS TV
+
+Copy your game to a USB stick as the folder `jazz/jj3`. Saves go to `jazz/saves/` on the stick, or to the TV if the stick can't be written to.
+
+### If the app doesn't see the stick
+
+webOS runs each app in a closed-off folder of its own (a jail), `/var/palm/jail/org.jazzrecompiled.jj3`. A stick that was plugged in
+after that folder was set up is empty for the app. On a rooted TV, start the app once, close it, run this over SSH as root, and start it again:
+
+    for m in /tmp/usb/*/*; do mkdir -p "/var/palm/jail/org.jazzrecompiled.jj3$m" && mount --bind "$m" "/var/palm/jail/org.jazzrecompiled.jj3$m"; done
+
+It lasts until the TV restarts or the stick is unplugged. Every app needs it for its own folder. To keep it, put it in a script in
+`/var/lib/webosbrew/init.d/` that repeats it when a stick appears. This works for RetroArch on an LG G5; with this app it isn't tried yet.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE). Jazz Jackrabbit 3 belongs to its rights holders; bring your own copy.
