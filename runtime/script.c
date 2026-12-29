@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { RELEASE, PRESS, SHOT, FILM, POKE, WAIT, END, MOUSE, BUTTON, POINT, PAD, STICK, GO, HEALTH };
+enum { RELEASE, PRESS, SHOT, FILM, POKE, WAIT, END, MOUSE, BUTTON, POINT, PAD, STICK, GO, GUARD, STYLE };
 enum { WAIT_LIMIT_US = 60000000 };
 typedef struct { uint64_t at; int kind, order, bytes, depth; uint32_t value; uint8_t data[8]; } Event;
 static Event *g_events;
@@ -95,8 +95,14 @@ void script_init(void)
             int x, y;
             if (sscanf(name + 6, "%d/%d", &x, &y) != 2) bad(name);
             add(ms, GO, (uint32_t)(uint16_t)(int16_t)x | (uint32_t)(uint16_t)(int16_t)y << 16)->bytes = *name == 'f' ? WALK_FIGHTING : *name == 's' ? WALK_SHOOTING : WALK_CLEARING;
-        } else if (n > 7 && !memcmp(name, "health=", 7)) {           /* health=N: gives him this much health, the one thing here that a player cannot do */
-            add(ms, HEALTH, (uint32_t)strtoul(name + 7, NULL, 10));
+        } else if (n > 6 && !memcmp(name, "guard=", 6)) {            /* guard=WITHIN/BACK/SECONDS: from here on he first shoots who comes at him, stepping back when they are nearer than BACK, for so long at most; WITHIN 0: no more */
+            int within, back, seconds;
+            if (sscanf(name + 6, "%d/%d/%d", &within, &back, &seconds) != 3 || within < 0 || back < 0 || seconds < 0) bad(name);
+            add(ms, GUARD, (uint32_t)(uint16_t)within | (uint32_t)(uint16_t)back << 16)->depth = seconds;
+        } else if (n > 6 && !memcmp(name, "style=", 6)) {            /* style=CLOSE/QUARTERS: from here on fight= goes this near and runs to one side for so many quarters of a second */
+            int close, quarters;
+            if (sscanf(name + 6, "%d/%d", &close, &quarters) != 2 || close < 0 || quarters < 1) bad(name);
+            add(ms, STYLE, (uint32_t)close)->depth = quarters;
         } else if (n > 5 && !memcmp(name, "swim=", 5)) {             /* swim=X/Y/Z: swim to this place; what follows waits */
             int x, y, z;
             if (sscanf(name + 5, "%d/%d/%d", &x, &y, &z) != 3) bad(name);
@@ -150,7 +156,8 @@ void script_run(void)
             }
             walking = 0, g_shift = g_now - e->at;
         }
-        else if (e->kind == HEALTH) walk_health((int)e->value);
+        else if (e->kind == GUARD) walk_guard((int)(e->value & 0xFFFFu), (int)(e->value >> 16), e->depth);
+        else if (e->kind == STYLE) walk_style((int)e->value, e->depth);
         else if (e->kind == POKE) memcpy(hle_ptr(e->value), e->data, (size_t)e->bytes);
         else if (e->kind == END) machine_exit(0);
         else if (e->kind == PAD) pad_script((int)(e->value >> 1), e->value & 1);

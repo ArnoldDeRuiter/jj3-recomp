@@ -1,4 +1,4 @@
-/* The script's goto=X/Y and the like: finds the player in the game's memory and steers to a place with the keys a player has. It changes nothing in the game itself, except by health=N. */
+/* The script's goto=X/Y and the like: finds the player in the game's memory and steers to a place with the keys a player has. It changes nothing in the game itself. */
 #include "machine.h"
 #include "fixes.h"
 #include "walk.h"
@@ -7,11 +7,13 @@
 #include <string.h>
 
 enum { VK_LEFT = 0x25, VK_RIGHT = 0x27, VK_FORWARD = 'W', VK_BACK = 'S', VK_SIDE_LEFT = 'A', VK_SIDE_RIGHT = 'D', VK_SPACE = 0x20, VK_DIVE = 0x11, VK_UP = 0x26, VK_DOWN = 0x28, SCAN_LEFT = 0x4B, SCAN_RIGHT = 0x4D, SCAN_FORWARD = 0x11, SCAN_BACK = 0x1F, SCAN_SIDE_LEFT = 0x1E, SCAN_SIDE_RIGHT = 0x20, SCAN_SPACE = 0x39, SCAN_DIVE = 0x1D, SCAN_UP = 0x48, SCAN_DOWN = 0x50 };
-enum { NAMES = 0x10293848, NAME_TEXT = 12, TURN_FROM = 1200, LOOK_FROM = 400, WALK_BELOW = 6000, NEAR = 40, DEEP = 60, MOVED = 25, STUCK_US = 450000, JUMP_US = 300000, AGAIN_US = 600000, TELL_US = 1000000, TAP_US = 90000, STRAIGHT = 100, LONG_US = 700000, AIMED = 1500, TOO_CLOSE = 200, CLOSE = 500, IN_RANGE = 900, STOREY = 800, CLEAR = 350, CLEAR_HIGH = 150, CLEAR_US = 12000000, SIDE_US = 500000, ASIDE_US = 3000000, FIRE_US = 2500000, LOAD_US = 3500000 };
+enum { NAMES = 0x10293848, NAME_TEXT = 12, TURN_FROM = 1200, LOOK_FROM = 400, WALK_BELOW = 6000, NEAR = 40, DEEP = 60, MOVED = 25, STUCK_US = 450000, JUMP_US = 300000, AGAIN_US = 600000, TELL_US = 1000000, TAP_US = 90000, STRAIGHT = 100, LONG_US = 700000, AIMED = 1500, AIMED_HIGH = 2300, IN_RANGE = 900, STOREY = 800, CLEAR = 350, CLEAR_HIGH = 150, CLEAR_US = 12000000, QUARTER_US = 250000, TOUCHING = 130, COMING = 40, STEP_BACK = 8000, LOOK_AGAIN_US = 300000, GIVE_WAY_US = 2500000, SIDE_US = 500000, ASIDE_US = 3000000, FIRE_US = 2500000, LOAD_US = 3500000 };
 static uint32_t g_player, g_player_at, g_level;          /* the player, its place in the table of objects, and its level */
 static uint32_t g_location, g_view, g_camera, g_in, g_user, g_health, g_speed;    /* offsets of the fields */
 static struct { int x, y, z, how, taps, asides; uint64_t began_at, aside_until, tapped_at, moved_at, jumped_at, stopped_at, told_at, pressed_at; float start_x, start_y, from_x, from_y; int left, right, forward, back, side_left, side_right, space, dive, up, down, fire; } g_way;
 static uint32_t g_enemy, g_enemy_at;                      /* whom fight= and shoot= shoot at */
+static struct { float close; uint64_t side; } g_style = { 500, 2 * QUARTER_US };       /* how near fight= goes, and how long he runs to one side */
+static struct { float within, back; uint64_t patience, from, until, looked_at; uint32_t foe; } g_guard;     /* guard=: who comes at him, since when, and until when he lets them */
 
 uint32_t class_field(const char *class, const char *name)
 {
@@ -143,6 +145,42 @@ static int aim(float far, float dz)
     return off;
 }
 
+/* Somebody within reach of the guard who comes at him, or is about to touch him. Sentry towers stand still, so fight= is for them. */
+static uint32_t threat(void)
+{
+    const uint32_t objects = MEM32(OBJECTS), count = MEM32(OBJECTS + 4);
+    uint32_t found = 0;
+    float best = g_guard.within;
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t o = MEM32(objects + 4 * i);
+        if (!o || !is_enemy(o) || object_is_named(MEM32(o + OBJECT_CLASS), "SentryTowerBall") || object_is_named(MEM32(o + OBJECT_CLASS), "JazzFairy")) continue;
+        const float dx = MEMF(o + g_location) - MEMF(g_player + g_location), dy = MEMF(o + g_location + 4) - MEMF(g_player + g_location + 4), dz = MEMF(o + g_location + 8) - MEMF(g_player + g_location + 8), far = sqrtf(dx * dx + dy * dy);
+        if (dz > (float)CLEAR_HIGH || dz < (float)-CLEAR_HIGH || far >= best) continue;
+        const float coming = -(dx * MEMF(o + g_speed) + dy * MEMF(o + g_speed + 4)) / (far + 1.0f);
+        if (o == g_guard.foe || coming >= (float)COMING || far <= (float)TOUCHING) found = o, best = far;
+    }
+    return found;
+}
+
+/* Turns to whoever comes at him, shoots, and steps back from him, until he is dead or it takes too long. 1: busy with that. */
+static int guard(void)
+{
+    if (g_guard.within <= 0 || g_now < g_guard.until) return 0;
+    const uint32_t was = g_guard.foe;
+    if (!was || !is_enemy(was) || g_now - g_guard.looked_at > LOOK_AGAIN_US) g_guard.foe = threat(), g_guard.looked_at = g_now;
+    if (!g_guard.foe) {
+        if (was) let_go(), g_guard.from = 0, g_way.moved_at = g_now;
+        return 0;
+    }
+    if (!g_guard.from) let_go(), g_guard.from = g_now;
+    if (g_now - g_guard.from > g_guard.patience) { let_go(); g_guard.foe = 0, g_guard.from = 0, g_guard.until = g_now + GIVE_WAY_US, g_way.moved_at = g_now; return 0; }
+    const float dx = MEMF(g_guard.foe + g_location) - MEMF(g_player + g_location), dy = MEMF(g_guard.foe + g_location + 4) - MEMF(g_player + g_location + 4), far = sqrtf(dx * dx + dy * dy);
+    const int off = face(dx, dy, g_camera, LOOK_FROM), high = aim(far, MEMF(g_guard.foe + g_location + 8) - MEMF(g_player + g_location + 8));
+    fire(off < AIMED && off > -AIMED && high < AIMED_HIGH && high > -AIMED_HIGH && (g_now - g_guard.from) % LOAD_US < FIRE_US);
+    hold(&g_way.back, far < g_guard.back && off < STEP_BACK && off > -STEP_BACK, VK_BACK, SCAN_BACK);
+    return 1;
+}
+
 /* Closes in and shoots from side to side, or with shoot= from where he stands, in bursts, as the ammunition only comes back in between. */
 static int fight(void)
 {
@@ -155,15 +193,16 @@ static int fight(void)
         if (!g_enemy) { let_go(); return 1; }
         return 0;
     }
+    if (g_guard.within > 0 && threat() != g_enemy && guard()) { g_way.tapped_at = g_now; return 0; }
     const float dx = MEMF(g_enemy + g_location) - MEMF(g_player + g_location), dy = MEMF(g_enemy + g_location + 4) - MEMF(g_player + g_location + 4);
     const float far = sqrtf(dx * dx + dy * dy);
-    const int off = face(dx, dy, g_camera, LOOK_FROM), right = (int)((g_now - g_way.began_at) / SIDE_US & 1);
+    const int off = face(dx, dy, g_camera, LOOK_FROM), right = (int)((g_now - g_way.began_at) / g_style.side & 1);
     const int high = aim(far, MEMF(g_enemy + g_location + 8) - MEMF(g_player + g_location + 8));
     const int stays = g_way.how == WALK_SHOOTING, in_range = stays || far <= (float)IN_RANGE;
     if (!in_range) g_way.tapped_at = g_now;                                    /* the burst starts in range */
     fire(off < AIMED && off > -AIMED && high < AIMED && high > -AIMED && in_range && (g_now - g_way.tapped_at) % LOAD_US < FIRE_US);
     if (!stays) {
-        hold(&g_way.forward, far > (float)CLOSE, VK_FORWARD, SCAN_FORWARD), hold(&g_way.back, far < (float)TOO_CLOSE, VK_BACK, SCAN_BACK);
+        hold(&g_way.forward, far > g_style.close, VK_FORWARD, SCAN_FORWARD), hold(&g_way.back, far < g_style.close * 0.4f, VK_BACK, SCAN_BACK);
         hop(stands_still(MEMF(g_player + g_location), MEMF(g_player + g_location + 4), g_way.forward));
         hold(&g_way.side_left, !right, VK_SIDE_LEFT, SCAN_SIDE_LEFT), hold(&g_way.side_right, right, VK_SIDE_RIGHT, SCAN_SIDE_RIGHT);
     }
@@ -222,6 +261,7 @@ int walk_step(void)
         return 0;
     }
     if (g_way.how >= WALK_FIGHTING && g_way.how <= WALK_CLEARING) return fight();
+    if ((g_way.how == WALK || g_way.how == WALK_DASHING) && guard()) return 0;
     const float x = MEMF(g_player + g_location), y = MEMF(g_player + g_location + 4), dx = (float)g_way.x - x, dy = (float)g_way.y - y;
     if (g_way.how == WALK_SWIMMING) return swim(dx, dy, (float)g_way.z - MEMF(g_player + g_location + 8));
     const float vz = MEMF(g_player + g_speed + 8);
@@ -253,4 +293,10 @@ int walk_step(void)
 
 void walk_end(void) { if (g_player) let_go(), report((int32_t)MEM32(g_player + g_health) > 0 ? "gave up" : "died"); }
 
-void walk_health(int health) { if (find_player()) report("tops up"), MEM32(g_player + g_health) = (uint32_t)health; }
+void walk_guard(int within, int back, int seconds)
+{
+    memset(&g_guard, 0, sizeof g_guard);
+    g_guard.within = (float)within, g_guard.back = (float)back, g_guard.patience = (uint64_t)seconds * 1000000u;
+}
+
+void walk_style(int close, int quarters) { g_style.close = (float)close, g_style.side = (uint64_t)quarters * QUARTER_US; }

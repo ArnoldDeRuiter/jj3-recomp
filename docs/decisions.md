@@ -172,7 +172,7 @@ Nine seconds of jvillage at 640x480 on a laptop took 12.9 s of processor time be
 
 ## 23. Playing a level to its end
 
-`tests/levels.txt` plays from the start of jvillage through its exit, through all of JCanyon and through all of JCastle into its basement, with nothing in the game changed. `tests/basement.txt` plays the basement and back into JCastle, with his health filled up on the way. `make levels` compares the pictures and sound of both on Windows (Wine) and in Chrome with Ubuntu's.
+`tests/levels.txt` plays from the start of jvillage through its exit, through all of JCanyon and through all of JCastle into its basement, with nothing in the game changed. `tests/basement.txt` plays the basement and back into JCastle, on his own health too. `make levels` compares the pictures and sound of both on Windows (Wine) and in Chrome with Ubuntu's.
 
 - Fixed key times do not work for this: one bite from a turtle and every later turn is off. So a script can name places instead. What follows waits until he is there; after a minute without arriving, or when he dies, the run stops with code 3.
   - `goto=X/Y` walks there and `dash=X/Y` dashes there.
@@ -185,7 +185,7 @@ Nine seconds of jvillage at 640x480 on a laptop took 12.9 s of processor time be
 - The first pickup of a kind opens a help message (`TutorialCheck`), and while it is open (`bShowTutorial`) he can neither walk nor turn. A player closes it with fire, so a script does the same and says `closes a message`. Before that, a fire cell dropped by the great red lizard stopped him for good beside its body.
 - JCanyon's streams of lava cost 8 to 12 health a second, so he jumps over them: from a dash, where they are narrow, and over the last by a stone in its middle.
 - JCastle's exit is behind the throne room. The way: from the gallery down into the library, to the switch between its shelves, through the hidden door this opens into the great hall, past the trigger that unlocks the throne room, and there the red lizard, whose death opens the last door. Fight it from north of the round basin between the door and its throne: in the basin his shots hit the rim.
-- JCastleBas has a script of its own, `tests/basement.txt`, so that it can play next to the other three. `health=100` fills his health up seventeen times in it: enemies here come in pairs and touch him several times a second, and his walking by script loses more to them than the carrots on the way give back. It is the one step that writes to the game. Everything else is done with a player's keys. The way:
+- JCastleBas has a script of its own, `tests/basement.txt`, so that it can play next to the other three. He has 100 health there and six carrots of 8 on the way, so its script had to learn to fight; before that it filled his health up seventeen times. He now arrives with 18. The way:
   - The lever at -150/1824 opens the trapdoor at 0/1640. From the hall below, go east along the bridge at y -1160. The pit on both sides of it kills.
   - From 2720/-2500 swim through the tunnel by 2120/-3400, 640/-2860 and 370/-1960 into the flooded room, and climb out at 300/-820. At the tunnel's mouth he can get stuck just under the surface, probably on an enemy that followed him: go in by 2790/-3000 and 2780/-3085.
   - Along the ledge at y -560 to 2300/-600, down into the low hall, and along the corridor at y 0. Shoot the sentry tower at 4736/0 from 3900/0. The lever at 4864/420 opens a gate at 2240/-768, the one at 4864/-420 a cage with two carrots.
@@ -200,6 +200,11 @@ Nine seconds of jvillage at 640x480 on a laptop took 12.9 s of processor time be
   - Through that, along the tunnel, up the flooded shaft at -8700/3600 and west through the woods to two lifts. Wait beside the second one: under it he stops it. It comes down when he is within 200 of -14374/3858 and leaves after three seconds, so first shoot the two lizards and the turtle that follow him, away from it, and then give it eight seconds to go back up.
   - On the roof the great red lizard. Its death opens the door to the child, who stands in the way: pass on the south side, by -14940/3535, and only then turn to the portal at -15040/3586, which takes him within some 45 of its middle. The portal leads to the hall where the level began, and from there the stairs at 903/1392 back to JCastle.
   - What stays shut: the lock in the hall that asks for a gem has no event, so a gem does nothing there.
+- What saves his health in the basement:
+  - `guard=WITHIN/BACK/SECONDS`: from there on, on every walk and in every fight, he turns to an enemy within that distance who comes at him, shoots, and steps back when it is nearer than BACK. Touching them had cost most of his health: 6 for a turtle, 9 for a lizard, and he had walked into them.
+  - `style=CLOSE/QUARTERS`: how near `fight=` goes, and for how many quarters of a second he runs to one side. Running wide at a distance of 800 lets every shot of the two towers on the wall miss; standing still cost him 72 there.
+  - `dash=` through the corridor to the kitchen wheel, whose tower takes 150 damage: killing it cost more than passing it.
+  - Which setting goes where was found by trying ten on each piece of the way and going on from the best. A run is the same every time, but any change early in it changes every later fight, so after an edit the pieces behind it may have to be tried again.
 - `fight=` leaves out enemies more than 800 above or below him, such as one that fell down a lift shaft.
 - `clear=X/Y` shoots every enemy within 350 of a place and at his height, for twelve seconds at most, and goes on at once when nobody is there. A turtle that follows him to the crate stands in his way in one run and not in the next.
 
