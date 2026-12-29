@@ -1,5 +1,8 @@
 /* Starts a lifted 32-bit Windows game from the player's own copy. */
 #define SDL_MAIN_HANDLED
+#if defined(TARGET_WEBOS) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE
+#endif
 #include "machine.h"
 #include "panel.h"
 #include "fixes.h"
@@ -21,6 +24,7 @@
 #include <time.h>
 #ifdef TARGET_WEBOS
 #include <glob.h>
+#include "webos_usb.h"
 #endif
 
 Config g_config = { .window = 1 };
@@ -176,10 +180,11 @@ static const char *on_stick(const char *name)
 {
     static const char *const places[] = { "/tmp/usb/*/*/jazz/", "/tmp/usb/*/jazz/" };
     static char found[1024];
-    for (unsigned i = 0; !*found && i < sizeof places / sizeof *places; i++) {
+    for (unsigned i = 0; !*found && i < 2 * (sizeof places / sizeof *places); i++) {
+        if (i == sizeof places / sizeof *places && !webos_usb_bind()) break;      /* not there: ask for it and look again */
         char pattern[128];
         glob_t g;
-        snprintf(pattern, sizeof pattern, "%s%s", places[i], name);
+        snprintf(pattern, sizeof pattern, "%s%s", places[i % (sizeof places / sizeof *places)], name);
         if (!glob(pattern, 0, NULL, &g) && g.gl_pathc) snprintf(found, sizeof found, "%s", g.gl_pathv[0]);
         globfree(&g);
     }
