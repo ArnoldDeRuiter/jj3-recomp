@@ -5,6 +5,12 @@
 #include <SDL.h>
 #include <string.h>
 
+#ifdef TARGET_WEBOS
+/* The TV's SDL is 2.0.14: these two are newer, and it has no mouse to hold. */
+void SDL_SetWindowMouseGrab(SDL_Window *window, SDL_bool grabbed) { (void)window, (void)grabbed; }
+int SDL_SetWindowMouseRect(SDL_Window *window, const SDL_Rect *rect) { (void)window, (void)rect; return 0; }
+#endif
+
 enum { BUTTONS = 32, RECENTRE_MS = 100 };
 static int g_taken, g_relative;                 /* the game clips the cursor to its window; SDL gives movement alone */
 static int g_dx, g_dy, g_buttons;               /* what SDL reported since the last look, for the game's thread */

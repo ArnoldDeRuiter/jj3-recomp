@@ -206,6 +206,10 @@ static const char *saves_on_stick(const char *game, const char *name)
 
 int main(int argc, char **argv)
 {
+#ifdef TARGET_WEBOS
+    /* webOS starts an app with its launch parameters, as JSON. */
+    if (argc == 2 && argv[1][0] == '{') argc = 1;
+#endif
     SDL_SetMainReady();
     static char beside[4096], program[4200], registry[4200];
     for (int i = 1; i < argc; i++) {

@@ -89,15 +89,13 @@ def main():
     if target == 'macos' and os.path.isdir('/opt/SDL2.framework'):
         shutil.copytree('/opt/SDL2.framework', os.path.join(folder, 'SDL2.framework'), symlinks=True)
     if target == 'webos':
-        sysroot = os.path.join(os.environ['WEBOS_SDK'], 'arm-webos-linux-gnueabi', 'sysroot')
-        os.makedirs(os.path.join(folder, 'lib'))
-        shutil.copy(os.path.join(sysroot, 'usr', 'lib', 'libSDL2-2.0.so.0'), os.path.join(folder, 'lib'))
+        # No SDL: the toolchain's can't open a window, the TV's own can.
         shutil.copy(os.path.join(ROOT, 'cmake', 'targets', 'icon.png'), folder)
         info = {'id': app, 'version': VERSION, 'vendor': 'recompiled from your own copy', 'type': 'native', 'main': main_file, 'title': title,
                 'icon': 'icon.png', 'largeIcon': 'icon.png', 'requiredPermissions': []}
         with open(os.path.join(folder, 'appinfo.json'), 'w', encoding='utf-8') as f:
             json.dump(info, f, indent=1)
-    if target in ('webos', 'windows', 'switch', 'macos'):
+    if target in ('windows', 'switch', 'macos'):
         with open(os.path.join(folder, 'SDL2-license.txt'), 'w', encoding='utf-8') as f:
             f.write(SDL_LICENSE)
     if game:
