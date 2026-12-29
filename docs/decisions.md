@@ -111,7 +111,7 @@ Changes to the original are switches in `fixes.ini` in the save folder, one `Nam
 - `--fix-splashes` and `--opengl` turn a fix on whatever the file says. `--no-fixes` does not read the file and corrects nothing by itself.
 - Scripted runs neither read nor write the file, so comparisons do not depend on what a player chose. They use the defaults.
 - With `--headless` the file's `OpenGL` is ignored, as there is no window to draw in.
-- F10, a controller's Back button or the TV remote's red button opens a menu of the switches (`runtime/menu.c`). It is drawn by the runtime with letters of its own into the game's picture, not with pcrecomp's popup menu, which needs a font on the system and SDL's renderer, so it cannot appear over OpenGL. While it is open the game gets no keys, but it does go on, as stopping it would also stop its sound mixing.
+- F10, a controller's Back button or the TV remote's channel up opens a menu of the switches (`runtime/menu.c`). It is drawn by the runtime with letters of its own into the game's picture, not with pcrecomp's popup menu, which needs a font on the system and SDL's renderer, so it cannot appear over OpenGL. While it is open the game gets no keys, but it does go on, as stopping it would also stop its sound mixing.
 - The menu changes one word in the file and leaves the rest of it alone. `MusicVolume` and `OpenGL` are read at the start only, so for those it shows what the next start will use. In scripted runs `f10` opens it too, and nothing is written.
 
 ## 17. OpenGL ES and WebGL
@@ -143,7 +143,7 @@ Options > Advanced opens a real Windows window of Unreal's `Window.dll`: a list 
 
 - The game looks for a joystick at the start only. In a window one is always reported, at rest until a controller is plugged in, so it can be plugged in later.
 - In scripted runs a joystick is reported only if the script uses `pad=` or `stick=`. Its presence alone changes what the companions in a level do, so pictures of a script with and one without cannot be compared.
-- On the webOS TV the remote's Back button is Esc and its red button F10.
+- On the webOS TV the remote's channel down is Esc. Channel up is F10, and so is red on a remote that has it. Back is left to the TV.
 
 ## 20. Saved games
 

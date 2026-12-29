@@ -298,9 +298,6 @@ int main(int argc, char **argv)
     hle_set_command_line(line);
     hle_on_exit = machine_exit;
     modules_load(program);                   /* a call nobody answers stops the game when it is made */
-#ifdef TARGET_WEBOS
-    SDL_SetHint("SDL_WEBOS_ACCESS_POLICY_KEYS_BACK", "true");      /* else the TV leaves the program on Back */
-#endif
     if (hle_screen_open(PROGRAM_TITLE, g_config.fullscreen, !g_config.window)) return 1;
     windows_screen_opened();
     g_show = hle_dd_primary_hook;

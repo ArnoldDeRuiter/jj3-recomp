@@ -137,7 +137,7 @@ int menu_key(unsigned vk, int down)
 static int window_key(int scancode, int down)
 {
 #ifdef TARGET_WEBOS
-    static const struct { int scancode; uint8_t vk, scan; } remote[] = { { 482, VK_ESC, 0x01 }, { 486, VK_F10_KEY, 0x44 } };       /* Back, and red for the fixes menu */
+    static const struct { int scancode; uint8_t vk, scan; } remote[] = { { 481, VK_ESC, 0x01 }, { 480, VK_F10_KEY, 0x44 }, { 486, VK_F10_KEY, 0x44 } };       /* channel down, and channel up or red for the fixes menu */
     for (size_t k = 0; k < sizeof remote / sizeof *remote; k++) {
         if (remote[k].scancode != scancode) continue;
         if (!menu_key(remote[k].vk, down)) hle_input_key(down, remote[k].vk, remote[k].scan);
