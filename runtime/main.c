@@ -19,6 +19,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <time.h>
+#ifdef TARGET_WEBOS
+#include <glob.h>
+#endif
 
 Config g_config = { .window = 1 };
 static void (*g_show)(void);
@@ -167,6 +170,35 @@ static void fix_save_path(void)
     if (!strcmp(path, g_fix_saves ? own : whole)) ini_set("Core.System", "SavePath", g_fix_saves ? whole : own);
 }
 
+#ifdef TARGET_WEBOS
+/* The TV: your copy is in the folder jazz on a USB stick. NULL if there is none. */
+static const char *on_stick(const char *name)
+{
+    static const char *const places[] = { "/tmp/usb/*/*/jazz/", "/tmp/usb/*/jazz/" };
+    static char found[1024];
+    for (unsigned i = 0; !*found && i < sizeof places / sizeof *places; i++) {
+        char pattern[128];
+        glob_t g;
+        snprintf(pattern, sizeof pattern, "%s%s", places[i], name);
+        if (!glob(pattern, 0, NULL, &g) && g.gl_pathc) snprintf(found, sizeof found, "%s", g.gl_pathv[0]);
+        globfree(&g);
+    }
+    return *found ? found : NULL;
+}
+
+/* Saves go beside the games, in jazz/saves/NAME. NULL if the stick can't be written to. */
+static const char *saves_on_stick(const char *game, const char *name)
+{
+    static char folder[1100];
+    const int length = (int)(strrchr(game, '/') - game);
+    snprintf(folder, sizeof folder, "%.*s/saves", length, game);
+    mkdir(folder, 0777);
+    snprintf(folder, sizeof folder, "%.*s/saves/%s", length, game, name);
+    mkdir(folder, 0777);
+    return access(folder, W_OK) ? NULL : folder;
+}
+#endif
+
 int main(int argc, char **argv)
 {
     SDL_SetMainReady();
@@ -186,6 +218,9 @@ int main(int argc, char **argv)
         if (*a == '-' || g_config.game_dir) usage();
         g_config.game_dir = a;
     }
+#ifdef TARGET_WEBOS
+    if (!g_config.game_dir && (g_config.game_dir = on_stick(PROGRAM_ID)) && !g_config.save_dir) g_config.save_dir = saves_on_stick(g_config.game_dir, PROGRAM_ID);
+#endif
     if (!g_config.game_dir) {
         char *base = SDL_GetBasePath();
         snprintf(beside, sizeof beside, "%sgame", base ? base : "");
