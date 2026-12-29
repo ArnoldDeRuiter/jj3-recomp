@@ -1,8 +1,12 @@
 # Jazz Jackrabbit 3 recompile pipeline
 
-**Heavily work in progress.** Turns **your own copy** of Jazz Jackrabbit 3 (Epic's unreleased Unreal Engine 1 game,
-with the unofficial patch 1.3c) into C, and compiles that into a native Linux program. It is the original game code,
+Turns **your own copy** of Jazz Jackrabbit 3 (Epic's unreleased Unreal Engine 1 game,
+with the unofficial patch 1.3c) into C, and compiles that into a native program for Linux,
+Raspberry Pi, Windows, macOS, LG webOS TVs, Switch and the browser. It is the original game code,
 not a remake: the engine's x86 code is lifted, and UnrealScript runs in it as it always did.
+
+**Status:** everything this copy of the game holds can be played, as far as its makers got: the game itself was never finished.
+It has not been tried on a real Raspberry Pi, TV, Switch or Mac yet: [docs/TODO.md](docs/TODO.md).
 
 This repository holds only the tools and the runtime. There is no game data, no executable and no generated C in it.
 The same is done for [the first game](https://github.com/ArnoldDeRuiter/jj1-recomp) and for
