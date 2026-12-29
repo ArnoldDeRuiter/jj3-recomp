@@ -218,7 +218,7 @@ Nine seconds of jvillage at 640x480 on a laptop took 12.9 s of processor time be
 - Which maps no exit leads to, and which classes no map holds, was read from the packages. The copy has the patch 1.3c in it, so some of them may be the patch's: its ReadMe calls `Q` a test map and `JLow` work in progress.
 - `BasicBlob`, `GiantBasicBlob`, `TinyBasicBlob` and `JazzTestCreature` have no mesh, and no package holds one for them. The four blobs in `JLow` are invisible for the same reason. Only `LavaBlob` has a model.
 - The bubble and lightning cells fit no weapon in their own tables, so they can be picked up but not fired. All others fire; the arrows, sound, stone and water have no mesh and cannot be seen.
-- `Maps` of this copy also holds an empty map in a file called `JMPAmazing`, without an ending, which Unreal finds before `JMPAmazing.unr`. The menu asks for the second. `Jazz3D.unr` is an older title and is not in the list.
+- `Maps` of this copy also holds an empty map in a file called `JMPAmazing`, without an ending, which Unreal finds before `JMPAmazing.unr`. The menu asks for the second. `Jazz3D.unr` is the title from before the patch (the logo on black, "JAZZ 3 VER 013D"); it is in the list, its menu works, and a thing cannot be made in it, as in the present title.
 - Left out as there is nothing to see or do: `JazzTestCreature`, `JazzVehicleInventoryItem` ("Not implemented" in its script), and `JackrabbitGun` and `JazzNormalCell`, which Jazz always has.
 
 ## 25. Speed over a long play

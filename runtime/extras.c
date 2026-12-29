@@ -32,6 +32,7 @@ static const Extra levels[] = {
     { "JBoardin", "Boarding", LOOSE, "Nearly the same slope." },
     { "JRocket2Alec", "Rocket, Alec's", LOOSE, "Another version of the rocket." },
     { "Q", "Q, the test map", LOOSE, "The patch's own, full of items." },
+    { "Jazz3D", "Old title", LOOSE, "The title from before the patch." },
     { "JMPAmazing.unr", "Amazing", MULTI, "Made for several players." },
     { "JMPClover", "Clover", MULTI, "Made for several players." },
     { "JMPClover2", "Clover 2", MULTI, "Made for several players." },
@@ -132,7 +133,7 @@ void extras_tick(uint32_t level)
     const Extra *what = &extras[g_list][g_which];
     const char *name = level_name(MEM32(player + class_field("Actor", "Level")));
     fprintf(stderr, "[extra] %s, chosen in %s\n", what->name, name);
-    g_said = g_list == EXTRA_LEVELS ? travel(player, what) : !object_is_a(player, "JazzPlayer") || !strncasecmp(name, "jj3splash", 9) || !strcasecmp(name, "entry") ? "Start a level first." : make(player, level, what);
+    g_said = g_list == EXTRA_LEVELS ? travel(player, what) : !object_is_a(player, "JazzPlayer") || !strncasecmp(name, "jj3splash", 9) || !strncasecmp(name, "jazz3d", 6) || !strcasecmp(name, "entry") ? "Start a level first." : make(player, level, what);
     g_list = -1;
     if (g_said) fprintf(stderr, "[extra] %s\n", g_said); else menu_close();
 }

@@ -82,7 +82,7 @@ start right away. A `local.mk` with `GAME = /path/to/your/jj3` saves typing it.
 
 **F8**, or the last row of the F10 menu, opens a menu of what the game holds but does not lead you to. Left and Right change between its two lists, Enter goes, F8 or Esc closes.
 
-- **Levels**: the 25 maps that can be played, the story's own included. Nine of them no other level leads to, such as the Lair of Wind and Carrotus Royal Village; some are unfinished. A level opened this way starts with empty hands, so save first.
+- **Levels**: the 25 maps that can be played, the story's own included, and the title from before the patch, whose menu still works. Nine of them no other level leads to, such as the Lair of Wind and Carrotus Royal Village; some are unfinished. A level opened this way starts with empty hands, so save first.
 - **Things**: puts an enemy, weapon cell, weapon, carrot or board in front of Jazz. Most of them are in no level at all. The blobs have no model, in the original either: they bite, but you cannot see them.
 
 `--no-fixes` starts without this menu too.
