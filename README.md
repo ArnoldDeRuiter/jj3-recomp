@@ -154,6 +154,8 @@ Copy your game to a USB stick as the folder `jazz/jj3`. Saves go to `jazz/saves/
 Remote: move its pointer to look and aim, hold it near the left or right edge to keep turning, and OK shoots. The arrows walk and turn, channel up
 opens the fixes menu, channel down is Esc, and Back and Home leave the game. A gamepad is still easier for jumping.
 
+The package needs a TV with a 64-bit ARM processor. For an older one, add `-DWEBOS_CPU=cortex-a9` to the `scripts/recompile.sh webos` command.
+
 ### If the app doesn't see the stick
 
 webOS runs each app in a closed-off folder of its own (a jail), `/var/palm/jail/org.jazzrecompiled.jj3`. A stick that was plugged in
