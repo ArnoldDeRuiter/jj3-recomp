@@ -157,6 +157,8 @@ jumps in play and opens the fixes menu everywhere else, channel down is Esc, and
 
 The package needs a TV with a 64-bit ARM processor. For an older one, add `-DWEBOS_CPU=cortex-a9` to the `scripts/recompile.sh webos` command.
 
+Your own icon and splash screen: [docs/webos-pictures.md](docs/webos-pictures.md).
+
 ### If the app doesn't see the stick
 
 webOS runs each app in a closed-off folder of its own (a jail), `/var/palm/jail/org.jazzrecompiled.jj3`. A stick that was plugged in
