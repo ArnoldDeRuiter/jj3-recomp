@@ -71,24 +71,27 @@ static int eh_jump(uint32_t va)
 
 __attribute__((constructor)) static void install_jump_hook(void) { recomp_eh_jump_hook = eh_jump; }
 
-/* The dispatch table never changes, so its answers are kept; only one thread at a time runs lifted code (the machine lock). */
-static struct { uint32_t va; recomp_func_t fn; } g_lookup[1u << 16];
+machine_target g_target[MACHINE_TARGETS] = { { 1, NULL } };     /* address 0 is never known */
 
-static recomp_func_t lookup_cached(uint32_t va)
+static int resumes(uint32_t va) { for (const uint32_t *r = resume_points; *r; r++) if (*r == va) return 1; return 0; }
+
+/* Kept for next time, but not where a catch can continue: that has to come here each time. */
+static recomp_func_t lookup_kept(uint32_t va)
 {
-    const uint32_t slot = (va ^ (va >> 16)) & ((1u << 16) - 1);
-    if (g_lookup[slot].va == va && g_lookup[slot].fn) return g_lookup[slot].fn;
     const recomp_func_t collector = garbage_replaces(va), replaced = collector ? collector : fixes_replaces(va), fn = replaced ? replaced : recomp_lookup(va);
-    if (fn) g_lookup[slot].va = va, g_lookup[slot].fn = fn;
+    if (replaced && !MACHINE_REPLACES(va)) hle_fatal("machine.h does not know that %08X is replaced", va);
+    if (fn && !resumes(va)) *MACHINE_TARGET(va) = (machine_target){ va, fn };
     return fn;
 }
 
 /* win32hle asks here for every address that is no lifted function: a handler's continuation goes to its landing pad, anything else stops the game. */
 recomp_func_t recomp_lookup_manual(uint32_t va)
 {
+    const machine_target *known = MACHINE_TARGET(va);
+    if (known->va == va) return known->fn;
     recomp_ehframe_t *f = frame_resuming(va);
     if (f) recomp_eh_resume(f, va);                       /* before the table: a split lift can make a resume point an entry too */
-    const recomp_func_t lifted = lookup_cached(va);
+    const recomp_func_t lifted = lookup_kept(va);
     if (lifted || va == RECOMP_RETADDR) return lifted;
     const recomp_func_t copied = modules_copied_code(va);
     if (copied) return copied;

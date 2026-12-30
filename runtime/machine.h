@@ -1,10 +1,27 @@
 /* The Windows PC the 32-bit games run on, where pcrecomp's win32hle is not used or not enough. Generated code includes this too. */
 #pragma once
 #include "recomp_types.h"
+#if defined(RECOMP_GENERATED_CODE) && !defined(RECOMP_LOCAL_REGS)
+#define eax g_eax
+#define ecx g_ecx
+#define edx g_edx
+#define ebx g_ebx
+#define esp g_esp
+#define esi g_esi
+#define edi g_edi
+#define ebp g_ebp
+#endif
 
 /* The processor is a Pentium MMX on every target, so each one runs the same routines. */
 void machine_cpuid(void);
 uint64_t machine_rdtsc(void);
+/* Indirect calls: the answers of the dispatch table, which never changes. Only one thread at a time runs lifted code (the machine lock). */
+typedef struct { uint32_t va; recomp_func_t fn; } machine_target;
+#define MACHINE_TARGETS 8192u
+extern machine_target g_target[MACHINE_TARGETS];
+#define MACHINE_TARGET(va) (&g_target[((va) ^ ((va) >> 13)) & (MACHINE_TARGETS - 1)])
+/* Every address that garbage.c, fixes.c and maps.c answer with a function of their own; seh.c checks it. */
+#define MACHINE_REPLACES(va) ((va) == 0x101030FDu || (va) == 0x1030336Eu || (va) == 0x103010F5u || (va) == 0x10B240A0u || (va) == 0x10B19CD0u || (va) == 0x1030343Bu || (va) == 0x10301FDCu)
 #undef CPUID
 #define CPUID(a, b, c, d) do { RECOMP_REGS_OUT(); machine_cpuid(); RECOMP_REGS_IN(); } while (0)
 #undef __rdtsc
@@ -27,7 +44,10 @@ static recomp_ehframe_t *const _ehf_live __attribute__((unused)) = 0;
                            _itail_tgt = _ehf.resume; goto _ljump; }
 /* The search for an indirect call's target may continue in a catch instead (seh.c), which reads the registers. */
 #undef RECOMP_RESOLVE_SITE
-#define RECOMP_RESOLVE_SITE(va) (RECOMP_FLAGS_OUT(), RECOMP_REGS_OUT(), recomp_resolve(va))
+#define RECOMP_RESOLVE_SITE(at) ({ const uint32_t _at = (at); const machine_target *_t = MACHINE_TARGET(_at); \
+    _t->va == _at ? _t->fn : (RECOMP_FLAGS_OUT(), RECOMP_REGS_OUT(), recomp_resolve(_at)); })
+/* A jump to a fixed address of another body (lift.py): straight there, unless the runtime has its own function for it. */
+#define RECOMP_JUMP(fn, at) do { if (MACHINE_REPLACES(at)) RECOMP_ITAIL(at); else { RECOMP_FLAGS_OUT(); RECOMP_REGS_OUT(); RECOMP_TAIL_CALL(fn); } } while (0)
 #undef RECOMP_TAIL_CALL
 #define SEH_LEAVE(fn) if (_ehf_live) { const int _kept = seh_keeps(_ehf_live); if (_kept) (fn)(); recomp_eh_pop(_ehf_live); if (_kept) return; }
 #if defined(__clang__) && defined(__has_attribute) && __has_attribute(musttail)
@@ -49,17 +69,32 @@ extern uint32_t g_join_entry;
 #define JOIN_ENTER(body) (body)()
 #endif
 
-#if defined(__arm__)
-/* x86 reads 64-bit and floating-point values at any address; 32-bit ARM faults on them unless the type says unaligned. */
-typedef uint64_t __attribute__((aligned(1), may_alias)) machine_u64;
-typedef float __attribute__((aligned(1), may_alias)) machine_float;
-typedef double __attribute__((aligned(1), may_alias)) machine_double;
+/* x86 reads any value at any address. 32-bit ARM faults on some unless the type says unaligned. Not volatile as in pcrecomp: every call and
+   every hand-over to another thread is a function the compiler cannot see into, so between those it may keep a value in a register. */
+#if defined(__arm__) || defined(RECOMP_GENERATED_CODE)
+#ifdef __aarch64__
+#define ANY_ADDRESS                /* 64-bit ARM reads them anywhere, and the Switch's compiler crashes on the attribute */
+#else
+#define ANY_ADDRESS __attribute__((aligned(1), may_alias))
+#endif
+typedef uint16_t ANY_ADDRESS machine_u16;
+typedef uint32_t ANY_ADDRESS machine_u32;
+typedef uint64_t ANY_ADDRESS machine_u64;
+typedef float ANY_ADDRESS machine_float;
+typedef double ANY_ADDRESS machine_double;
+#undef ANY_ADDRESS
+#undef MEM8
+#undef MEM16
+#undef MEM32
 #undef MEM64
 #undef MEMF
 #undef MEMD
-#define MEM64(addr) (*(volatile machine_u64 *)ADDR(addr))
-#define MEMF(addr) (*(volatile machine_float *)ADDR(addr))
-#define MEMD(addr) (*(volatile machine_double *)ADDR(addr))
+#define MEM8(addr) (*(uint8_t *)ADDR(addr))
+#define MEM16(addr) (*(machine_u16 *)ADDR(addr))
+#define MEM32(addr) (*(machine_u32 *)ADDR(addr))
+#define MEM64(addr) (*(machine_u64 *)ADDR(addr))
+#define MEMF(addr) (*(machine_float *)ADDR(addr))
+#define MEMD(addr) (*(machine_double *)ADDR(addr))
 #endif
 
 #ifndef RECOMP_GENERATED_CODE

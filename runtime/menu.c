@@ -136,10 +136,12 @@ int menu_key(unsigned vk, int down)
 
 /* A TV remote has only arrows and OK, and the game walks with W, A, S and D. A key held lets go of what it pressed. */
 int g_arrows_walk;
+enum { REMOTE_CHANNEL_UP = 480, REMOTE_CHANNEL_DOWN };
 static int walk_key(int scancode, int down)
 {
     static const struct { int scancode; uint8_t vk, scan; } keys[] = { { SDL_SCANCODE_UP, 'W', 0x11 }, { SDL_SCANCODE_LEFT, 'A', 0x1E }, { SDL_SCANCODE_DOWN, 'S', 0x1F }, { SDL_SCANCODE_RIGHT, 'D', 0x20 },
-            { SDL_SCANCODE_RETURN, 0, 0 } };      /* 0: shoot */
+            { SDL_SCANCODE_RETURN, 0, 0 },         /* 0: shoot */
+            { REMOTE_CHANNEL_UP, VK_SPACEBAR, 0x39 } };
     static uint8_t held[sizeof keys / sizeof *keys];
     for (size_t k = 0; k < sizeof keys / sizeof *keys; k++) {
         if (keys[k].scancode != scancode) continue;
@@ -156,15 +158,15 @@ static int walk_key(int scancode, int down)
 /* The window's keys come as SDL's: those the menu knows, as Windows' codes; any other is only kept from the game while it is open. */
 static int window_key(int scancode, int down)
 {
+    if (walk_key(scancode, down)) return 1;
 #ifdef TARGET_WEBOS
-    static const struct { int scancode; uint8_t vk, scan; } remote[] = { { 481, VK_ESC, 0x01 }, { 480, VK_F10_KEY, 0x44 }, { 486, VK_F10_KEY, 0x44 } };       /* channel down, and channel up or red for the fixes menu */
+    static const struct { int scancode; uint8_t vk, scan; } remote[] = { { REMOTE_CHANNEL_DOWN, VK_ESC, 0x01 }, { REMOTE_CHANNEL_UP, VK_F10_KEY, 0x44 }, { 486, VK_F10_KEY, 0x44 } };       /* channel down, and channel up or red for the fixes menu */
     for (size_t k = 0; k < sizeof remote / sizeof *remote; k++) {
         if (remote[k].scancode != scancode) continue;
         if (!menu_key(remote[k].vk, down)) hle_input_key(down, remote[k].vk, remote[k].scan);
         return 1;
     }
 #endif
-    if (walk_key(scancode, down)) return 1;
     static const struct { int scancode; unsigned vk; } keys[] = { { SDL_SCANCODE_F10, VK_F10_KEY }, { SDL_SCANCODE_F8, VK_F8_KEY }, { SDL_SCANCODE_ESCAPE, VK_ESC }, { SDL_SCANCODE_UP, VK_UP_KEY },
             { SDL_SCANCODE_DOWN, VK_DOWN_KEY }, { SDL_SCANCODE_LEFT, VK_LEFT_KEY }, { SDL_SCANCODE_RIGHT, VK_RIGHT_KEY }, { SDL_SCANCODE_RETURN, VK_ENTER },
             { SDL_SCANCODE_KP_ENTER, VK_ENTER }, { SDL_SCANCODE_SPACE, VK_SPACEBAR }, { SDL_SCANCODE_BACKSPACE, VK_BACK_KEY }, { SDL_SCANCODE_PAGEUP, 0x21 }, { SDL_SCANCODE_PAGEDOWN, 0x22 } };

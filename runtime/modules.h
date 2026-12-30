@@ -18,6 +18,7 @@ typedef struct {
 } code_template;
 extern const code_template code_templates[];
 extern const int code_template_count;
+extern const uint32_t resume_points[];        /* where a catch continues, then 0 */
 
 #ifndef RECOMP_GENERATED_CODE
 #include "win32hle.h"

@@ -8,6 +8,7 @@ installs an exception frame its landing pad. One dispatch table covers them all;
 import argparse
 import json
 import os
+import re
 import sys
 import time
 
@@ -189,6 +190,32 @@ def through_mem_macros(out):
                 f.write(changed)
 
 
+def direct_jumps(src, everything):
+    """A jump to a fixed address of another body goes there itself, not through the search for an indirect call's target.
+    Returns every address where a catch continues: a jump there has to stay a search, as it may end in a landing pad."""
+    entries, resumes, paths = set(everything), set(), []
+    for folder, _, names in os.walk(src):
+        paths += [os.path.join(folder, n) for n in sorted(names) if n.endswith('.c')]
+    texts = {}
+    for path in paths:
+        with open(path) as f:
+            texts[path] = f.read()
+        for at in re.findall(r'_eh_at\[\]\s*=\s*\{([^}]*)\}', texts[path]):
+            resumes.update(int(x, 16) for x in re.findall(r'0x([0-9A-Fa-f]+)', at))
+
+    def jump(m):
+        to = int(m.group(1), 16)
+        return f'RECOMP_JUMP(sub_{to:08X}, 0x{to:08X}u);' if to in entries and to not in resumes else m.group(0)
+    for path, text in texts.items():
+        changed = re.sub(r'RECOMP_ITAIL\(0x([0-9A-Fa-f]+)u?\);', jump, text)
+        # An entry in the middle of a body calls that body last: clang has to be told that it is a jump, or a loop through it fills the stack.
+        changed = re.sub(r'(g_alias_entry = 0x[0-9A-Fa-f]+u; )(\w+)\(\); \}', r'\1JOIN_ENTER(\2); }', changed)
+        if changed != text:
+            with open(path, 'w', newline='\n') as f:
+                f.write(changed)
+    return sorted(resumes)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--pcrecomp', required=True)
@@ -264,6 +291,7 @@ def main():
         print(f'{name}: {len(entries)} functions at 0x{base:08X}, {time.time() - t0:.0f} s', flush=True)
 
     everything = sorted(set(everything))
+    resumes = direct_jumps(src, everything)
     with open(os.path.join(include, 'recomp_funcs.h'), 'w', newline='\n') as f:
         f.write('#pragma once\n#include <stdint.h>\nvoid recomp_not_lifted(uint32_t va);\n#define RECOMP_NOT_LIFTED(va) recomp_not_lifted(va)\n')
         f.write(''.join(f'void sub_{x:08X}(void);\n' for x in everything))
@@ -280,6 +308,7 @@ def main():
         f.write('const code_template code_templates[] = {\n')
         f.write(''.join(f'    {{ 0x{t:08X}u, 0x{n:X}u, sites_{i} }},\n' for i, (t, n, _) in enumerate(copies)))
         f.write(f'    {{ 0, 0, 0 }}\n}};\nconst int code_template_count = {len(copies)};\n')
+        f.write(f'const uint32_t resume_points[] = {{ {", ".join(f"0x{x:08X}u" for x in resumes)}{", " if resumes else ""}0 }};\n')
     with open(os.path.join(include, 'program.h'), 'w', newline='\n') as f:
         program = ('stand-in', 'Stand-in', 'stand-in.exe') if a.stand_in else ('jj3', 'Jazz Jackrabbit 3', 'Jazz3d.exe')
         f.write('#pragma once\n#define PROGRAM_ID "%s"\n#define PROGRAM_TITLE "%s"\n#define PROGRAM_FILE "%s"\n' % program)

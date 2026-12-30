@@ -87,7 +87,7 @@ Frames in jvillage cost more the longer the level runs, even when the player sta
 - The original in Wine, read from its memory: 2,108 after 10 seconds, 17,101 after 80. It piles up faster there, on the real clock.
 - With `LifeSpan` set to 1 second in the class's defaults, for a trial, the level stayed at about 640 actors, and 10 game seconds took 16.3, 17.1 and 16.8 s of processor time in a row, against 15.9, 18.2 and 19.5 s without it.
 
-The behaviour is the original's, so it stays the default. `--fix-splashes` (`make jj3-fix-splashes`) corrects it: once a second `runtime/fixes.c` looks the class up in Unreal's object table and gives its defaults a `LifeSpan` of 1 second, and the same to splashes already there, as in a saved game. It looks again each time because a level change can throw the class away and load it anew.
+The behaviour is the original's, so it stays the default, except on a TV, whose processor is the slowest and where `WaterSplashes` is on. `--fix-splashes` (`make jj3-fix-splashes`) corrects it: once a second `runtime/fixes.c` looks the class up in Unreal's object table and gives its defaults a `LifeSpan` of 1 second, and the same to splashes already there, as in a saved game. It looks again each time because a level change can throw the class away and load it anew.
 
 ## 15. Mouse look
 
@@ -111,9 +111,9 @@ pcrecomp also keeps the mouse inside the picture with `SDL_SetWindowMouseRect`. 
 
 Changes to the original are switches in `fixes.ini` in the save folder, one `Name=on` or `Name=off` line each with a comment that says what it changes. The first start writes it, and a switch added later is appended with its default to a file that lacks it.
 
-- On by default: `MusicVolume`, as the game has no music without it, `SaveGames` and `BrokenMaps`, as without them the game ends, and `OpenGLBrightness`, as it only matters to who chose OpenGL. Off: `WaterSplashes` and `OpenGL`. On a TV `OpenGL` is on by default. An LG G5 (Mali-G510, 1.4 GHz) draws 26 frames a second with it in the title menu and 13 to 20 in `jvillage`, against 9 and 13 with the software renderer. The processor is the limit either way, at over 90% of a core.
+- On by default: `MusicVolume`, as the game has no music without it, `SaveGames` and `BrokenMaps`, as without them the game ends, and `OpenGLBrightness`, as it only matters to who chose OpenGL. Off: `WaterSplashes` and `OpenGL`. On a TV both are on by default. An LG G5 (Mali-G510, 1.4 GHz) drew 26 frames a second with OpenGL in the title menu and 13 to 20 in `jvillage`, against 9 and 13 with the software renderer, before the changes of §26. The processor is the limit either way, at over 90% of a core.
 - `--fix-splashes` and `--opengl` turn a fix on whatever the file says. `--no-fixes` does not read the file and corrects nothing by itself.
-- Scripted runs neither read nor write the file, so comparisons do not depend on what a player chose. They use the defaults.
+- Scripted runs neither read nor write the file, so comparisons do not depend on what a player chose. They use the defaults, but for a TV's `WaterSplashes`, which changes what happens in a level.
 - With `--headless` the file's `OpenGL` is ignored, as there is no window to draw in.
 - F10, a controller's Back button or the TV remote's channel up opens a menu of the switches (`runtime/menu.c`). It is drawn by the runtime with letters of its own into the game's picture, not with pcrecomp's popup menu, which needs a font on the system and SDL's renderer, so it cannot appear over OpenGL. While it is open the game gets no keys, but it does go on, as stopping it would also stop its sound mixing.
 - The menu changes one word in the file and leaves the rest of it alone. `MusicVolume` and `OpenGL` are read at the start only, so for those it shows what the next start will use. In scripted runs `f10` opens it too, and nothing is written.
@@ -147,7 +147,7 @@ Options > Advanced opens a real Windows window of Unreal's `Window.dll`: a list 
 
 - The game looks for a joystick at the start only. In a window one is always reported, at rest until a controller is plugged in, so it can be plugged in later.
 - In scripted runs a joystick is reported only if the script uses `pad=` or `stick=`. Its presence alone changes what the companions in a level do, so pictures of a script with and one without cannot be compared.
-- On the webOS TV the remote's channel down is Esc. Channel up is F10, and so is red on a remote that has it. Back is left to the TV.
+- On the webOS TV the remote's channel down is Esc. Channel up is F10, and so is red on a remote that has it; in play, with "Arrows walk" on, channel up jumps. Back is left to the TV.
 
 ## 20. Saved games
 
@@ -240,3 +240,26 @@ Six seconds of a level at 640x480, with loading, in seconds of processor time on
 | jcastle | 5.4 | 2.8 |
 
 Our exception code continues in a catch from inside the search for an indirect call's target, and reads `ebp` there, so `runtime/machine.h` writes the registers back before each such search. Without that the first caught exception ended the program. `Fire.dll` stays without the switches: its code patches itself, and gcc 12 needed over 7 GB of memory for one such body.
+
+## 26. Speed on a TV
+
+The same six seconds of `jvillage`, from start to exit, on an LG G5 (Cortex-A78 at 1.4 GHz, a 32-bit program), with OpenGL:
+
+| Change, each on top of the one before | Seconds |
+|---|---|
+| Before | 60.7 |
+| Direct jumps, memory that is not volatile, `-O2`, a fixed address | 32.6 to 34.0 |
+| Registers together, each in 8 bytes of its own, no SLP vectorizer | 26.2 to 28.4 |
+
+Pictures and sound stay the same, byte for byte. In play, on the real clock, the same level went from 13 to 20 frames a second to 32 to 49, and the title menu from 26 to 50. A laptop gains as well: `tests/jj3.txt` takes 10.2 s instead of 21.2.
+
+- **Jumps between the pieces of a function.** The lifter cuts a large function into pieces, and a jump from one to another went through the search for an indirect call's target. `tools/lift.py` turns those into calls of the piece itself where the address is known (`resume_points`).
+- **Entries in the middle of a function** call that function as their last step. With the direct jumps clang folded such an entry into the jump and kept the call, so a loop through it filled the stack and the browser version stopped. The lifter now writes `JOIN_ENTER` there, which is a jump for clang.
+- **Memory.** pcrecomp reads the guest's memory through `volatile`, so the compiler may keep nothing. Only one thread runs the game's code at a time, so `runtime/machine.h` drops it.
+- **Fixed address.** On webOS the program is no longer position-independent and loads at 0x60000000, above the game's modules. A 32-bit ARM program otherwise computes the address of each global first.
+- **Registers.** The x86's registers were loose global variables. Together in one struct (`runtime/registers.h`) they need one base address. That alone made it slower, 37 to 39 s: gcc then wrote and read neighbours two or four at a time, and a processor has to wait when it reads at once what was just written in parts. With 8 bytes for each, and `-fno-tree-slp-vectorize`, it can't.
+- **The clock.** The game asks the time all the time, and dividing 64 bits is a function call on 32-bit ARM. The nanoseconds fit in 32.
+
+pcrecomp declares those registers itself, so the build makes changed copies of two of its files in its own folder (`together`), and stops if pcrecomp's lines are no longer the ones it knows.
+
+What is left is spread thin: no function takes over 10%.

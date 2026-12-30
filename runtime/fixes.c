@@ -130,7 +130,7 @@ const Fix fixes[] = {
       "; Saving no longer ends the game, and saved games can be loaded. In the original neither works.\n" },
     { "BrokenMaps", &g_fix_maps, 1, 0, "Broken maps", { "Maps without a starting place start, and", "one with too much in view does not crash." },
       "; Maps without a starting place for the player can be played, and one with too much in view no longer crashes.\n" },
-    { "WaterSplashes", &g_config.fix_splashes, 0, 0, "Short water splashes", { "Splashes go away after a second. Without", "this a level gets slower and slower." },
+    { "WaterSplashes", &g_config.fix_splashes, SLOW_PROCESSOR, 0, "Short water splashes", { "Splashes go away after a second. Without", "this a level gets slower and slower." },
       "; Water splashes go away after a second. The original keeps every one, so a level gets slower the longer it runs.\n" },
     { "OpenGL", &g_config.opengl, SLOW_PROCESSOR, 1, "OpenGL", { "Draw with the graphics card: smoother and", "faster." },
       "; Draw with the graphics card: smoother and faster.\n" },
@@ -195,7 +195,10 @@ void fixes_read(void)
     char path[1100], line[512], name[64], value[64];
     int seen[SWITCHES] = { 0 };
     if (g_config.no_fixes) return;
-    if (g_clock_virtual) { for (int k = 0; k < SWITCHES; k++) g_next_start[k] |= fixes[k].on, *fixes[k].to |= fixes[k].on; return; }
+    if (g_clock_virtual) {                     /* a script plays the same everywhere: short splashes, a TV's default, change what happens */
+        for (int k = 0; k < SWITCHES; k++) if (fixes[k].to != &g_config.fix_splashes) g_next_start[k] |= fixes[k].on, *fixes[k].to |= fixes[k].on;
+        return;
+    }
     ini_path(path, sizeof path);
     FILE *f = fopen(path, "r");
     const int fresh = !f;

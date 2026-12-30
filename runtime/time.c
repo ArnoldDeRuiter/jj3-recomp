@@ -17,7 +17,7 @@ static uint64_t real_us(void)
 {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint64_t)t.tv_sec * 1000000u + (uint64_t)t.tv_nsec / 1000u;
+    return (uint64_t)t.tv_sec * 1000000u + (uint32_t)t.tv_nsec / 1000u;      /* 32 bits: a 32-bit processor divides 64 in software, and the game asks all the time */
 }
 
 void clock_init(void) { g_start = real_us(); }
